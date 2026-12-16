@@ -17,6 +17,7 @@ import re
 import unittest
 from pathlib import Path
 
+import pandas as pd
 from bs4 import BeautifulSoup
 
 from scorpion_scraper import scrape_matches, tournament_metadata
@@ -137,19 +138,35 @@ class TeamStagePageTests(unittest.TestCase):
           <td class="ma_name1"><a href="/eng/team/id/1/">A</a></td><td class="ma_name_sep">-</td>
           <td class="ma_name2"><a href="/eng/team/id/2/">B</a></td>
           <td class="ma_result_xb" data-match-id="21" title="Finished">2<span>:</span>1</td>
-          <td class="ma_result_x0" data-match-id="22"></td>
-          <td class="ma_result_xb"><b>1<span>:</span>0</b></td>
+          <td class="ma_result_xb" data-match-id="22" title="Finished">3<span>:</span>0</td>
+          <td class="ma_result_x0" data-match-id="23"></td>
+          <td class="ma_result_xb"><b>2<span>:</span>0</b></td>
+        </tr><tr class="series-container">
+          <td class="ma_name1"><a href="/eng/team/id/5/">E</a></td><td class="ma_name_sep">-</td>
+          <td class="ma_name2"><a href="/eng/team/id/6/">F</a></td>
+          <td class="ma_result_xb" data-match-id="41" title="Finished">1<span>:</span>0</td>
+          <td class="ma_result_xb" data-match-id="42" title="Finished">0<span>:</span>1</td>
+          <td class="ma_result_x0" data-match-id="43"></td>
+          <td class="ma_result_xb"><b>1<span>:</span>1</b></td>
         </tr><tr class="series-container">
           <td class="ma_name1"><a href="/eng/team/id/3/">C</a></td><td class="ma_name_sep">-</td>
           <td class="ma_name2"><a href="/eng/team/id/4/">D</a></td>
           <td class="ma_result_x0" data-match-id="31"></td>
           <td class="ma_result_x0" data-match-id="32"></td>
+          <td class="ma_result_x0" data-match-id="33"></td>
           <td class="ma_result_xb"></td>
         </tr></table></div>
         """
         contexts, _ = scrape_matches.collect_team_stage_matches(scrape_matches.parse_html(html), "url")
 
-        self.assertEqual([(c["TeamMatchID"], c["Status"]) for c in contexts], [("21", "Finished"), ("31", "Not started")])
+        self.assertEqual([(c["TeamMatchID"], c["Status"]) for c in contexts], [
+            ("21", "Finished"), ("22", "Finished"),  # decided 2:0 in a best of 3
+            ("41", "Finished"), ("42", "Finished"), ("43", "Not started"),  # 1:1, deciding game to come
+            ("31", "Not started"),  # nothing played yet
+        ])
+        # In a finished tournament the unplayed games after a played one were never needed.
+        finished, _ = scrape_matches.collect_team_stage_matches(scrape_matches.parse_html(html), "url", True)
+        self.assertNotIn("43", [c["TeamMatchID"] for c in finished])
 
 
 class TeamMatchDetailTests(unittest.TestCase):
@@ -281,6 +298,16 @@ class TeamTournamentScrapeTests(unittest.TestCase):
         self.assertFalse(any("/match/id/2142207/" in url for url in site.requested))
         self.assertEqual(int(teams.loc[teams["TeamMatchID"] == 2142207, "GamesInProtocol"].iloc[0]), 9)
         self.assertEqual(list(df["MatchID"]), [1])
+        # Stored games get the current tournament and stage context.
+        self.assertEqual(df["Date"].iloc[0], "2026-12-06")
+        self.assertEqual(df["StageName"].iloc[0], "Большой Круг")
+        self.assertEqual(df["Team1ID"].iloc[0], 856)
+
+    def test_match_with_unread_protocol_is_fetched_again(self):
+        known = {"Status": "Finished", "Score1": 3, "Score2": 3, "GamesInProtocol": None}
+        context = {"Status": "Finished", "Score1": 3, "Score2": 3}
+        self.assertFalse(scrape_matches.can_reuse_team_match(context, known))
+        self.assertTrue(scrape_matches.can_reuse_team_match(context, dict(known, GamesInProtocol=0)))
 
     def test_stored_games_are_kept_when_a_match_page_fails(self):
         site = FakeSite({
@@ -303,7 +330,9 @@ class TeamTournamentScrapeTests(unittest.TestCase):
 
         self.assertEqual(list(df["MatchID"]), [7])
         row = teams[teams["TeamMatchID"] == 2142207].iloc[0]
-        self.assertEqual((row["Score1"], row["Score2"], row["GamesInProtocol"]), (3, 3, 1))
+        self.assertEqual((row["Score1"], row["Score2"]), (3, 3))
+        # Unknown protocol: null, so the next run fetches the page again.
+        self.assertTrue(row["GamesInProtocol"] is None or row["GamesInProtocol"] is pd.NA)
 
 
 class FinalStandingsTests(unittest.TestCase):

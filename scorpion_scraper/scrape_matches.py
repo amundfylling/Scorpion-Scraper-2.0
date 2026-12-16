@@ -554,15 +554,35 @@ def _team_score_fields(cell) -> Dict[str, Any]:
         'Status': status,
     }
 
-def collect_team_stage_matches(root, url: str) -> Tuple[List[Dict[str, Any]], List[str]]:
+def _series_decided(serie, games_in_series: int) -> bool:
+    """
+    True when a playoff series has a winner: one side's total in the series
+    score cell (the result cell without a data-match-id) reaches a majority
+    of the series' games.
+    """
+    totals = [
+        td for td in _descendants(serie, 'td', _is_result_cell)
+        if not td.get('data-match-id')
+    ]
+    parsed = parse_score_cell(totals[-1]) if totals else None
+    if not parsed or games_in_series < 1:
+        return False
+    return max(parsed[0], parsed[1]) >= games_in_series // 2 + 1
+
+def collect_team_stage_matches(
+    root,
+    url: str,
+    tournament_finished: bool = False,
+) -> Tuple[List[Dict[str, Any]], List[str]]:
     """
     Every team match on a team stage's "Schedule and results" page, played or
     not, plus the IDs of matches carried over from an earlier stage.
 
-    Byes ("Rest") are skipped. In a playoff series only games with a score are
-    returned, except that a series with no game played yet returns its first
-    game as not started; the empty cells after a decided series are never
-    played.
+    Byes ("Rest") are skipped. In a playoff series the games with a score
+    are returned, plus the next game while the series is not decided yet; the
+    empty cells after a decided series are never played. Organisers often set
+    up more games than they play (a best of 7 decided after one game), so in
+    a finished tournament no game after a played one counts as upcoming.
     """
     carried_ids = _saved_match_ids(root)
     _remove_saved_matches(root)
@@ -580,11 +600,14 @@ def collect_team_stage_matches(root, url: str) -> Tuple[List[Dict[str, Any]], Li
 
             cells = _series_game_cells(serie)
             played = [cell for cell in cells if parse_score_cell(cell)]
+            decided = (tournament_finished and bool(played)) or _series_decided(serie, len(cells))
+            # The next game of a series that is not decided yet is upcoming.
+            upcoming = None
+            if not decided:
+                upcoming = next((cell for cell in cells if cell not in played), None)
             for game_number, cell in enumerate(cells, start=1):
-                if played and cell not in played:
+                if cell not in played and cell is not upcoming:
                     continue
-                if not played and game_number > 1:
-                    break
                 contexts.append({
                     'SourceURL': url,
                     'TeamMatchID': extract_match_id(cell.get('data-match-id')),
@@ -983,9 +1006,9 @@ class _TournamentJob:
 def _fetch_individual_stage(stage_url: str) -> List[Dict[str, Any]]:
     return get_match_info(utils.get_thread_session(), stage_url)
 
-def _fetch_team_stage(stage_url: str) -> Tuple[List[Dict[str, Any]], List[str]]:
+def _fetch_team_stage(stage_url: str, tournament_finished: bool = False) -> Tuple[List[Dict[str, Any]], List[str]]:
     root = fetch_page(utils.get_thread_session(), stage_url)
-    contexts, carried_ids = collect_team_stage_matches(root, stage_url)
+    contexts, carried_ids = collect_team_stage_matches(root, stage_url, tournament_finished)
     return [c for c in contexts if c.get('TeamMatchID')], carried_ids
 
 def _fetch_team_detail(context: Dict[str, Any]) -> Dict[str, Any]:
@@ -998,6 +1021,9 @@ def can_reuse_team_match(context: Dict[str, Any], known: Optional[Dict[str, Any]
     page, does not need its match page fetched again.
     """
     if not known or known.get('Status') != FINAL_STATUS or context.get('Status') != FINAL_STATUS:
+        return False
+    # A null GamesInProtocol means the match page could not be read last time.
+    if known.get('GamesInProtocol') is None:
         return False
     if context.get('Score1') is None:
         return False
@@ -1101,8 +1127,8 @@ def get_tournament_matches(
                     # for it before; the protocol is unknown otherwise.
                     team_match = build_team_match_context(payload[1], None)
                     stored = stored_team_games.get(safe_int(payload[1].get('TeamMatchID')))
+                    # GamesInProtocol stays null, so the next run fetches the page again.
                     if stored:
-                        team_match['GamesInProtocol'] = len(stored)
                         job.rows.extend(dict(game) for game in stored)
                     job.add_team_match(payload[0], team_match)
                 else:
@@ -1127,7 +1153,8 @@ def get_tournament_matches(
                         continue
                     stage_url = stage_row.get('StageURL') or f"{BASE_URL}/eng/tournament/stage/{stage_id}/matches/?print"
                     if is_team:
-                        submit('team_stage', job, stage_row, _fetch_team_stage, stage_url)
+                        submit('team_stage', job, stage_row, _fetch_team_stage, stage_url,
+                               is_final_status(metadata_row))
                     else:
                         submit('stage', job, stage_row, _fetch_individual_stage, stage_url)
             elif kind == 'stage':
@@ -1143,13 +1170,15 @@ def get_tournament_matches(
                         reused['GamesInProtocol'] = known_row.get('GamesInProtocol')
                         reused['DetailStageName'] = known_row.get('StageName')
                         job.add_team_match(payload, reused)
+                        # Rebuild the stored games with the current tournament,
+                        # stage and team match context (dates and names can change).
                         for game in known_games:
                             game = dict(game)
-                            game.update({
-                                'StageName': payload.get('StageName') or game.get('StageName'),
-                                'GroupName': context.get('GroupName') or game.get('GroupName'),
-                            })
-                            job.rows.append(game)
+                            for key in ('Stage', 'RoundNumber', 'PlayoffGameNumber', 'TeamMatchID',
+                                        'Team1', 'Team1ID', 'Team2', 'Team2ID', 'GroupName'):
+                                if context.get(key) is not None:
+                                    game[key] = context[key]
+                            job.add_matches(payload, [game])
                         continue
                     submit('detail', job, (payload, context), _fetch_team_detail, context)
             elif kind == 'detail':
