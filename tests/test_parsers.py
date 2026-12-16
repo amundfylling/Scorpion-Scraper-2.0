@@ -206,12 +206,14 @@ class TournamentMetadataParserTests(unittest.TestCase):
                 "StageID": "23223",
                 "StageSequence": "1",
                 "StageURL": "https://th.sportscorpion.com/eng/tournament/stage/23223/matches/?print",
+                "StageName": "",
             },
             {
                 "TournamentID": "7979",
                 "StageID": "23318",
                 "StageSequence": "2",
                 "StageURL": "https://th.sportscorpion.com/eng/tournament/stage/23318/matches/?print",
+                "StageName": "",
             },
         ])
 

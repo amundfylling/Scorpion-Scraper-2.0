@@ -3,7 +3,7 @@ ID,Name,Type
 8022,6 Малая Хоккейная Лига. 9 этап,Individual
 8038,Лига Столичного Лицея #7,Individual
 8031,Лига Хороших Хоккеев Весна 2026 #8,Individual
-8042,Jærliga 2025/26.#40,Individual
+8042,Jarliga 2025/26.#40,Individual
 8030,XV Чемпионат МЛНХ. Этап #5,Individual
 8041,Чемпионат гимназии 171. серии,Individual
 8043,"Лига Везёлка ""Сезон 2025-2026"" Training #12",Individual
@@ -21,7 +21,7 @@ ID,Name,Type
 8019,Молодёжная Лига Казани 2025/2026 #9,Individual
 8006,59 Невская Хоккейная Лига. 1 этап доигровок,Individual
 8015,Кубок Блохина 26/02 04,Individual
-8016,Jærliga 2025/26 #39,Individual
+8016,Jarliga 2025/26 #39,Individual
 8003,Кубок Победы-2026 (Ижевская Лига #9 2026 весна),Individual
 8009,Кубок Яблочкова 41,Individual
 7980,Norwegian Championships 2026 Veterans,Individual
@@ -156,7 +156,7 @@ ID,Name,Type
 7878,X Кубок Терра Новы,Individual
 7843,Жигулевская лига #13,Individual
 7875,Кубок Блохина 09,Individual
-7761,III Scorpion Grand Prix. Moscow Cup 2026,Individual
+7761,IV Scorpion Grand Prix. Moscow Cup 2026,Individual
 7859,Лига Хороших Хоккеев Зима 25/26 #13,Individual
 7871,Кубок Блохина 08,Individual
 7867,5 Малая Хоккейная Лига. 10 этап,Individual
@@ -4152,7 +4152,7 @@ ID,Name,Type
 2995,"3-й командный РИ ПЛ ""Хурмичка""",Team
 3005,Talinna Juudi Kooli Championship 2018,Individual
 2990,Rīgas Kauss - Riga Cup WTHT Super Series - Qualification,Individual
-2994,Rīgas Kauss - Riga Cup WTHT SS. Final groups and Play-off,Individual
+2994,Rīgas Kauss 2018 - Riga Cup WTHT Super Series (Qualification and Finals),Individual
 2992,Чемпионат АЛНХ Осень-Зима 2018 #7,Individual
 2958,Rīgas Kauss 2018 - Riga Cup WTHT Super Series,Individual
 2989,Bergensliga Haust 2018 #15,Individual
@@ -4646,7 +4646,7 @@ ID,Name,Type
 2381,Jarliga 2017/18 #18,Individual
 2332,VIII Открытый Чемпионат Нижнего Новгорода. Этап 2,Individual
 2352,Лига Шымкента 3,Individual
-2357,Rīgas Kauss 2017 4. Final groups and Play-off,Individual
+2357,Rīgas Kauss 2017,Individual
 2173,Rīgas Kauss 2017 1. Qualification,Individual
 2376,Brent Plast Training League 2017/18 #14,Individual
 2355,Rīgas Kauss 2017 2. Groups and Div 2-7,Individual
@@ -5162,7 +5162,7 @@ ID,Name,Type
 1688,Rīgas Kauss 2016 1 (Day1 qualification),Individual
 1702,Jærliga 2016/17 #17,Individual
 1704,NW Chicago THL 2016 Playoff Tournament,Individual
-1697,Rīgas Kauss 2016 3 (Day1 Div1),Individual
+1697,Rīgas Kauss 2016,Individual
 1705,O'Learysligan #5,Individual
 1690,ДаблКап ЧСЗ,Team
 1675,"Estonian Championship 2016/2017, 3rd stage",Individual
@@ -6575,7 +6575,7 @@ ID,Name,Type
 8144,Кубок Яблочкова 56,Individual
 8012,Saint-Petersburg Masters 2026,Individual
 8011,Кубок Елагина острова 2026,Individual
-8147,Кубок Яблочкова 56,Individual
+8147,Кубок Яблочкова 57,Individual
 8149,Кубок Блохина 26/02 10,Individual
 8132,Фонтанный Кубок. 4 этап,Individual
 8145,60 Невская Хоккейная Лига. 4 этап,Individual
@@ -6628,7 +6628,7 @@ ID,Name,Type
 8213,Кубок Яблочкова 62,Individual
 8205,60 Невская Хоккейная Лига. 8 этап - Лиги,Individual
 8207,Фонтанный Кубок. 10 этап,Individual
-8212,Jærliga,Individual
+8212,Jarliga 2026/27 #3,Individual
 8215,Убойная яблочная серия имени Андреа Кими Антонелли,Individual
 8216,"Лига Везёлка ""Сезон 2026-2027"" PreSeason #5",Individual
 8160,Deutsche Meisterschaft - Team 2026,Team
@@ -6653,7 +6653,7 @@ ID,Name,Type
 8225,XVI Чемпионат МЛНХ. Этап #1,Individual
 8239,Кубок Яблочкова 64,Individual
 8230,2 Фонтанный Кубок. 1 этап,Individual
-8241,Jærliga,Individual
+8241,Jarliga 2026/27 #4,Individual
 8185,Лига Хороших Хоккеев осень 2026 #1,Individual
 8232,7 Малая Хоккейная Лига 1 этап,Individual
 8244,Кубок Блохина 26/02 14,Individual
@@ -6671,14 +6671,14 @@ ID,Name,Type
 8248,7 Малая Хоккейная Лига. 2 этап,Individual
 8263,Молодёжная Лига Казани 2026-2027 #01,Individual
 8260,"Лига Везёлка ""Сезон 2026-2027"" Training #2",Individual
-8262,Молодёжная Лига Казани 2026-2027 #01,Individual
+8262,Молодёжная Лига Казани 2026-2027 #02,Individual
 8251,Лига Хороших Хоккеев осень 2026 #2,Individual
 8222,Открытый Чемпионат Новокузнецка 2026,Individual
 8176,"Кубок Поволжья (I этап Кубка России, сезон 2026/2027)",Individual
 8277,Bergensliga Autumn 2026 #5,Individual
 8276,"Лига Везёлка ""Сезон 2026-2027"" Training #3",Individual
 8275,Кубок Блохина 2026/03 01,Individual
-8272,Ижевская Лига#2 (2026 осень),Individual
+8272,Ижевская Лига (2026 осень #2),Individual
 8279,Кубок Блохина 26/03 02,Individual
 8261,2 Фонтанный Кубок. 3 этап,Individual
 8280,Jærliga,Individual
@@ -6737,7 +6737,7 @@ ID,Name,Type
 8336,"Лига Везёлка ""Сезон 2026-2027"" Training #5",Individual
 8329,7 Малая Хоккейная Лига. 6 этап,Individual
 8337,Молодёжная Лига Казани 2026-2027 #03,Individual
-8347,Резерв Ставки vs Невские Викинги: баттл флаг-капитанов,Individual
+8347,Резерв Ставки vs Невские Викинги: баттл флаг-капитанов #1,Individual
 8335,Жигулевская лига #3,Individual
 8285,"Любительский Чемпионат Москвы, I этап",Individual
 8289,Открытый Чемпионат Сибири 2026,Individual
@@ -6790,7 +6790,7 @@ ID,Name,Type
 8384,7 Малая Хоккейная Лига. 9 этап,Individual
 8394,Кубок Яблочкова 68,Individual
 8370,Лига Хороших Хоккеев осень 2026 #9,Individual
-8417,Микс Тим Баттл #5 (2026/27 г.г.),Team
+8417,Микс Тим Баттл #5 (2026/27),Team
 8407,Командный Чемпионат России,Team
 8318,XXVI Командный Чемпионат России 4x4,Team
 8396,Saint-Petersburg Journalist Cup 2026,Individual
@@ -6821,7 +6821,7 @@ ID,Name,Type
 8414,Открытый Кубок города Волгодонска - 2026,Individual
 8415,Любительский Чемпионат Москвы. III этап,Individual
 8423,Про лига Кузбасса,Individual
-8409,Открытый чемпионат Ижевска 2026/27 г.г. (2-й этап),Individual
+8409,Открытый чемпионат Ижевска 2026/27 г.г. - 2-й этап),Individual
 8418,Кубок Кирова 2026-2027 3-й этап,Individual
 8448,61 Невская Лига. 10 этап,Individual
 8436,Лига Хороших Хоккеев осень 2026 #12,Individual
@@ -6890,3 +6890,6 @@ ID,Name,Type
 8478,XVI Открытый Чемпионат Екатеринбурга #4 (сезон 2026/27),Individual
 8494,Кубок Киров 2026-2027 4- Этап,Individual
 8386,Кубок России. III этап. Кубок Подмосковья,Individual
+8480,СУПЕРКУБОК ГОРОДА ВОЛГОДОНСКА (4-й этап),Individual
+8477,СУПЕРКУБОК ГОРОДА ВОЛГОДОНСКА 3-й этап,Individual
+98,IX Открытый Чемпионат России. Этап 4.,Individual

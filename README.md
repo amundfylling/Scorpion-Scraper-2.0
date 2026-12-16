@@ -42,6 +42,7 @@ Useful options:
 python scorpion_scraper/scrape_tournament_urls.py --pages 10 --workers 8
 python scorpion_scraper/scrape_matches.py --workers 12 --refresh-recent-days 30
 python scorpion_scraper/scrape_matches.py --recheck-empty
+python scorpion_scraper/scrape_matches.py --refresh-team-events   # re-scrape every team tournament
 python scorpion_scraper/scrape_players.py --workers 5 --refresh-existing
 python scorpion_scraper/scrape_player_ranking.py 655257          # one player's ranking history
 python scorpion_scraper/scrape_player_ranking.py --output rankings.parquet  # every RankingID in players_data.csv
@@ -63,8 +64,15 @@ up, and the metadata and stage caches are updated.
 Finished tournaments that have never produced player matches (mostly team
 tournaments that only publish aggregate scores) are skipped after a week; pass
 `--recheck-empty` to scrape them anyway.
-Team tournaments are included when SportScorpion exposes player-level games;
-the aggregate team score is skipped and only the individual games are saved.
+For team tournaments every team match on every stage's "Schedule and
+results" page is read, and its match page (`/eng/match/id/{id}/`) is fetched
+for the protocol. Every team match is saved to `data/team_matches.parquet`,
+including matches whose protocol is empty (the organiser only typed in the
+team score) and matches not played yet. The games of the protocol, when there
+are any, go to `scraped_matches.parquet` as before. Protocols whose games do
+not add up to the team score (as wins, points or goals) are logged as
+warnings. In incremental runs a team match already stored as Finished, with
+an unchanged score on the stage page, is not fetched again.
 Run `scrape_tournament_urls.py --full --refresh-existing` before a full match
 scrape to refresh tournament metadata and stage caches used for faster scraping.
 
@@ -86,11 +94,26 @@ This script can be scheduled to run automatically each night using `cron`:
 - `data/tournament_data.csv` keeps the compatibility tournament catalog with
   `ID`, `Name`, and `Type`.
 - `data/tournament_metadata.csv` stores expanded tournament metadata as CSV.
-- `data/tournament_stages.csv` stores tournament stage URLs so match scraping
-  can skip tournament detail pages when the cache is populated.
+- `data/tournament_stages.csv` stores tournament stage URLs and names so match
+  scraping can skip tournament detail pages when the cache is populated.
 - `data/scraped_matches.parquet` stores played matches. Existing columns are
   preserved; newer runs add nullable match IDs, walkover flags, tournament type,
   and team context columns.
+  `StageName` (the stage's name on the tournament page, e.g. "Матч за золото")
+  and `GroupName` (round robin group, e.g. "Группа 2"; empty for playoffs)
+  tell bronze matches from finals and A from B playoffs.
+- `data/team_matches.parquet` stores one row per team match of every team
+  tournament: `TeamMatchID`, `TournamentID`, `TournamentName`, `StageID`,
+  `StageName`, `StageSequence`, `StageType` (Round-Robin/Playoff),
+  `GroupName`, `RoundNumber`, `PlayoffGameNumber`, `Team1`, `Team1ID`,
+  `Team2`, `Team2ID`, `Score1`, `Score2` (team score from the match page
+  header, null when not played), `Overtime`, `Walkover`, `Status`, `Date`,
+  `GamesInProtocol` (0 for an empty protocol) and `CarriedTo` (later
+  StageIDs, comma separated, that list the match again as a saved result).
+- `data/tournament_final_standings.csv` stores the "Final standings" table of
+  each tournament page: `TournamentID`, `Place`, `TeamID` (team events),
+  `PlayerID` (individual events), `Name`, `Country`, `City` and `StageName`
+  (the stage that decided the place).
 - `data/players_data.csv` stores player profile data discovered from match rows.
 
 ## License
