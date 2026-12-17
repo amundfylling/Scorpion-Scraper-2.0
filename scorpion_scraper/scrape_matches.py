@@ -1,5 +1,4 @@
 import pandas as pd
-from bs4 import BeautifulSoup
 from lxml import etree
 from lxml import html as lxml_html
 import re
@@ -132,10 +131,9 @@ def fetch_page(session, url: str) -> etree._Element:
     response = utils.get_with_status(session, url)
     return parse_html(response.text)
 
-def fetch_soup(session, url: str) -> BeautifulSoup:
-    # Tournament info pages are parsed by tournament_metadata with BeautifulSoup
-    response = utils.get_with_status(session, url)
-    return BeautifulSoup(response.text, 'lxml')
+def fetch_soup(session, url: str) -> etree._Element:
+    # Tournament info pages, parsed by tournament_metadata (lxml as well).
+    return fetch_page(session, url)
 
 def _iter_strings(el) -> Iterator[str]:
     # Text nodes in document order, skipping comments (like BeautifulSoup).
@@ -347,6 +345,10 @@ def extract_match_id(raw_id: Optional[str]) -> Optional[str]:
 def safe_int(value) -> Optional[int]:
     if value is None:
         return None
+    # Stored rows read back from parquet hold nullable integer columns as
+    # floats (TeamGameNumber 1.0); str(1.0) is not all digits.
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else None
     value = str(value)
     return int(value) if value.isdigit() else None
 

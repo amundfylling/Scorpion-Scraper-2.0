@@ -3,9 +3,9 @@ from bs4 import BeautifulSoup
 import argparse
 import logging
 import csv
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from itertools import islice
-from typing import Dict, List, Optional, Set, Tuple
+from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from typing import Deque, Dict, List, Optional, Set, Tuple
 from pathlib import Path
 
 try:
@@ -75,7 +75,8 @@ def get_tournament_details(
     response = fetch_page(tournament['DetailURL'], utils.get_thread_session())
     if not response:
         return None
-    soup = BeautifulSoup(response.text, 'lxml')
+    # Parsed with lxml: much cheaper than a BeautifulSoup tree (see tournament_metadata).
+    soup = tournament_metadata.parse_html(response.text)
     metadata_row = tournament_metadata.parse_tournament_metadata(
         soup,
         tournament['DetailURL'],
@@ -141,9 +142,6 @@ def main():
     parser.add_argument("--refresh-existing", action="store_true", help="Refresh type/name for tournaments already present in the CSV.")
     args = parser.parse_args()
 
-    # Pass 1: Collect all tournaments from overview pages
-    all_tournaments = []
-    
     # Determine page range
     if args.full:
         logging.info("Starting FULL scrape of tournament URLs.")
@@ -152,54 +150,58 @@ def main():
         logging.info(f"Starting INCREMENTAL scrape of tournament URLs (max {args.pages} pages).")
         page_range = range(1, args.pages + 1)
 
-    # Fetch overview pages in parallel batches, keeping page order and
-    # stopping at the first missing or empty page.
-    pages = iter(page_range)
-    batch_size = max(1, args.workers)
-    with ThreadPoolExecutor(max_workers=batch_size) as executor:
-        stop = False
-        while not stop:
-            batch = list(islice(pages, batch_size))
-            if not batch:
-                break
-            results = executor.map(fetch_overview_page, batch)
-            for page_num, tournaments in zip(batch, results):
-                if tournaments is None:
-                    logging.info(f"Stopping: No response for page {page_num}.")
-                    stop = True
-                    break
-                if not tournaments:
-                    logging.info(f"Stopping: No tournaments found on page {page_num}.")
-                    stop = True
-                    break
-                all_tournaments.extend(tournaments)
-                logging.info(f"Parsed page {page_num} with {len(tournaments)} tournaments.")
-    logging.info(f"Collected {len(all_tournaments)} tournaments from overview pages.")
-
-    # The archive can shift while it is being paged through, so the same
-    # tournament may be listed on two pages; only parse (and append) it once.
-    seen_ids: Set[str] = set()
-    unique_tournaments = []
-    for t in all_tournaments:
-        if t['ID'] not in seen_ids:
-            seen_ids.add(t['ID'])
-            unique_tournaments.append(t)
-
     existing_ids = read_existing_ids(OUTPUT_FILE)
-    tournaments_to_parse = [
-        t for t in unique_tournaments
-        if args.refresh_existing or t['ID'] not in existing_ids
-    ]
     new_tournaments = []
     new_metadata_rows = []
     new_stage_rows = []
     new_standings_rows = []
 
-    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as executor:
-        future_to_tournament = {
-            executor.submit(get_tournament_details, t): t
-            for t in tournaments_to_parse
-        }
+    # Overview pages and tournament pages share one worker pool. Overview
+    # pages are read in page order, a few ahead, and each tournament page is
+    # queued as soon as the overview page listing it has been parsed, so the
+    # workers never sit idle waiting for a batch of overview pages to finish.
+    # Paging stops at the first missing or empty page, as before.
+    workers = max(1, args.workers)
+    pages = iter(page_range)
+    seen_ids: Set[str] = set()
+    future_to_tournament: Dict[Future, Dict[str, str]] = {}
+    collected = 0
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        window: Deque[Tuple[int, Future]] = deque()
+
+        def fill_window() -> None:
+            while len(window) < workers:
+                page_num = next(pages, None)
+                if page_num is None:
+                    return
+                window.append((page_num, executor.submit(fetch_overview_page, page_num)))
+
+        fill_window()
+        while window:
+            page_num, future = window.popleft()
+            tournaments = future.result()
+            if tournaments is None:
+                logging.info(f"Stopping: No response for page {page_num}.")
+                break
+            if not tournaments:
+                logging.info(f"Stopping: No tournaments found on page {page_num}.")
+                break
+            collected += len(tournaments)
+            logging.info(f"Parsed page {page_num} with {len(tournaments)} tournaments.")
+            for t in tournaments:
+                # The archive can shift while it is being paged through, so the
+                # same tournament may be listed on two pages; only parse it once.
+                if t['ID'] in seen_ids:
+                    continue
+                seen_ids.add(t['ID'])
+                if args.refresh_existing or t['ID'] not in existing_ids:
+                    future_to_tournament[executor.submit(get_tournament_details, t)] = t
+            fill_window()
+        # Overview pages queued past the last one are not needed.
+        for _, future in window:
+            future.cancel()
+        logging.info(f"Collected {collected} tournaments from overview pages.")
+
         for future in as_completed(future_to_tournament):
             t = future_to_tournament[future]
             try:
