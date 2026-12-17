@@ -39,6 +39,18 @@ STAGE_FIELDS = [
     "StageID",
     "StageSequence",
     "StageURL",
+    "StageName",
+]
+
+FINAL_STANDINGS_FIELDS = [
+    "TournamentID",
+    "Place",
+    "TeamID",
+    "PlayerID",
+    "Name",
+    "Country",
+    "City",
+    "StageName",
 ]
 
 INFO_FIELD_MAP = {
@@ -156,6 +168,18 @@ def catalog_row_from_metadata(row: Dict[str, str]) -> Dict[str, str]:
         "Type": row.get("Type", ""),
     }
 
+def _stage_name(row, has_sequence_cell: bool) -> str:
+    # The stage name is the plain-text cell after the sequence cell. Rows that
+    # share a sequence number (rowspan) have no sequence cell of their own.
+    cells = row.find_all("td", recursive=False)
+    index = 1 if has_sequence_cell else 0
+    if len(cells) <= index:
+        return ""
+    cell = cells[index]
+    if cell.find("a"):
+        return ""
+    return cell.get_text(" ", strip=True)
+
 def parse_tournament_stages(soup, tournament_id: str, base_url: str) -> List[Dict[str, str]]:
     stages = []
     current_stage_sequence = ""
@@ -180,9 +204,96 @@ def parse_tournament_stages(soup, tournament_id: str, base_url: str) -> List[Dic
             "StageID": stage_id,
             "StageSequence": current_stage_sequence,
             "StageURL": f"{base_url}{href}?print",
+            "StageName": _stage_name(row, seq_cell is not None),
         })
 
     return stages
+
+def _final_standings_table(soup):
+    for subheader in soup.select("div.subheader"):
+        if "Final standings" not in subheader.get_text(" ", strip=True):
+            continue
+        table = subheader.find_next("table", class_="resTable")
+        if table is not None:
+            return table
+    return None
+
+def parse_final_standings(soup, tournament_id: str) -> List[Dict[str, str]]:
+    """
+    Parse the "Final standings" table of a tournament page: one row per team
+    (team events, /team/id/ links) or player (individual events, /user/id/
+    links). The row title names the stage that decided the place.
+    """
+    table = _final_standings_table(soup)
+    if table is None:
+        return []
+
+    rows = []
+    for tr in table.find_all("tr"):
+        place_cell = tr.select_one("td.final-place")
+        name_cell = tr.select_one("td.name")
+        if place_cell is None or name_cell is None:
+            continue
+        # The place is the cell's own text; seed movement arrows are in a span.
+        place = "".join(
+            str(text) for text in place_cell.find_all(string=True, recursive=False)
+        ).strip()
+        link = name_cell.find("a", href=re.compile(r"/(team|user)/id/\d+/"))
+        href = link.get("href", "") if link else ""
+        team_match = re.search(r"/team/id/(\d+)/", href)
+        player_match = re.search(r"/user/id/(\d+)/", href)
+        name = link.get_text(" ", strip=True) if link else name_cell.get_text(" ", strip=True)
+
+        cells = tr.find_all("td", recursive=False)
+        after_name = cells[cells.index(name_cell) + 1:] if name_cell in cells else []
+        country = after_name[0].get_text(" ", strip=True) if len(after_name) > 0 else ""
+        city = after_name[1].get_text(" ", strip=True) if len(after_name) > 1 else ""
+
+        rows.append({
+            "TournamentID": str(tournament_id),
+            "Place": place,
+            "TeamID": team_match.group(1) if team_match else "",
+            "PlayerID": player_match.group(1) if player_match else "",
+            "Name": name,
+            "Country": country,
+            "City": city,
+            "StageName": tr.get("title", "") or "",
+        })
+    return rows
+
+def read_final_standings_csv(filename: Path) -> List[Dict[str, str]]:
+    if not filename.exists():
+        return []
+    with filename.open("r", encoding="utf-8-sig", newline="") as csvfile:
+        reader = csv.DictReader(csvfile)
+        return [{field: row.get(field, "") for field in FINAL_STANDINGS_FIELDS} for row in reader]
+
+def upsert_final_standings_csv(filename: Path, rows: Iterable[Dict[str, str]]) -> None:
+    """
+    Replace the standings of every tournament in ``rows`` and keep the rest.
+    Tournaments are kept in descending ID order (newest first), rows in page order.
+    """
+    incoming = [row for row in rows if row.get("TournamentID")]
+    if not incoming:
+        return
+    incoming_ids = {row["TournamentID"] for row in incoming}
+    merged = [
+        row for row in read_final_standings_csv(filename)
+        if row.get("TournamentID") not in incoming_ids
+    ]
+    merged.extend(incoming)
+
+    def tournament_key(row):
+        value = row.get("TournamentID", "")
+        return -int(value) if value.isdigit() else 0
+
+    merged.sort(key=tournament_key)  # stable: keeps page order within a tournament
+    filename.parent.mkdir(parents=True, exist_ok=True)
+    with filename.open("w", encoding="utf-8", newline="") as csvfile:
+        writer = csv.DictWriter(csvfile, fieldnames=FINAL_STANDINGS_FIELDS, lineterminator="\n")
+        writer.writeheader()
+        for row in merged:
+            writer.writerow({field: row.get(field, "") for field in FINAL_STANDINGS_FIELDS})
 
 def read_metadata_csv(filename: Path) -> List[Dict[str, str]]:
     if not filename.exists():

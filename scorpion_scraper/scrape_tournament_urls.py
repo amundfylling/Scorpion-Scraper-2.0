@@ -24,6 +24,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 OUTPUT_FILE = DATA_DIR / "tournament_data.csv"
 METADATA_FILE = DATA_DIR / "tournament_metadata.csv"
 STAGE_FILE = DATA_DIR / "tournament_stages.csv"
+FINAL_STANDINGS_FILE = DATA_DIR / "tournament_final_standings.csv"
 
 utils.setup_logging()
 
@@ -67,7 +68,10 @@ def fetch_overview_page(page_num: int) -> Optional[List[Dict[str, str]]]:
         return None
     return parse_tournaments_from_overview(BeautifulSoup(response.text, 'lxml'))
 
-def get_tournament_details(tournament: Dict[str, str]) -> Optional[Tuple[Dict[str, str], Dict[str, str], List[Dict[str, str]]]]:
+def get_tournament_details(
+    tournament: Dict[str, str],
+) -> Optional[Tuple[Dict[str, str], Dict[str, str], List[Dict[str, str]], List[Dict[str, str]]]]:
+    """Catalog row, metadata row, stage rows and final standings of a tournament page."""
     response = fetch_page(tournament['DetailURL'], utils.get_thread_session())
     if not response:
         return None
@@ -83,7 +87,8 @@ def get_tournament_details(tournament: Dict[str, str]) -> Optional[Tuple[Dict[st
         metadata_row['TournamentID'],
         TOURNAMENT_BASE,
     )
-    return tournament_metadata.catalog_row_from_metadata(metadata_row), metadata_row, stage_rows
+    standings = tournament_metadata.parse_final_standings(soup, metadata_row['TournamentID'])
+    return tournament_metadata.catalog_row_from_metadata(metadata_row), metadata_row, stage_rows, standings
 
 def get_tournament_type(detail_url: str) -> str:
     details = get_tournament_details({
@@ -93,7 +98,7 @@ def get_tournament_type(detail_url: str) -> str:
     })
     if not details:
         return ''
-    catalog_row, _, _ = details
+    catalog_row = details[0]
     return catalog_row.get('Type', '')
 
 def read_existing_ids(filename: Path) -> Set[str]:
@@ -188,6 +193,7 @@ def main():
     new_tournaments = []
     new_metadata_rows = []
     new_stage_rows = []
+    new_standings_rows = []
 
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as executor:
         future_to_tournament = {
@@ -203,10 +209,11 @@ def main():
                 details = None
             if not details:
                 continue
-            catalog_row, metadata_row, stage_rows = details
+            catalog_row, metadata_row, stage_rows, standings = details
             new_tournaments.append(catalog_row)
             new_metadata_rows.append(metadata_row)
             new_stage_rows.extend(stage_rows)
+            new_standings_rows.extend(standings)
             logging.info(
                 "Parsed tournament: ID=%s, Name=%s, Type=%s",
                 catalog_row['ID'],
@@ -230,6 +237,8 @@ def main():
         logging.info(f"Updated {METADATA_FILE} with {len(new_metadata_rows)} metadata rows.")
         tournament_metadata.upsert_stage_csv(STAGE_FILE, new_stage_rows)
         logging.info(f"Updated {STAGE_FILE} with {len(new_stage_rows)} stage rows.")
+        tournament_metadata.upsert_final_standings_csv(FINAL_STANDINGS_FILE, new_standings_rows)
+        logging.info(f"Updated {FINAL_STANDINGS_FILE} with {len(new_standings_rows)} final standings rows.")
     else:
         logging.info("No new tournaments found.")
 

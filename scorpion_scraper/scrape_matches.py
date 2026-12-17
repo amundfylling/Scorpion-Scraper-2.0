@@ -25,6 +25,9 @@ DATA_DIR = BASE_DIR / "data"
 BASE_URL = "https://th.sportscorpion.com"
 METADATA_FILE = DATA_DIR / "tournament_metadata.csv"
 STAGE_FILE = DATA_DIR / "tournament_stages.csv"
+MATCHES_FILE = DATA_DIR / "scraped_matches.parquet"
+TEAM_MATCHES_FILE = DATA_DIR / "team_matches.parquet"
+FINAL_STANDINGS_FILE = DATA_DIR / "tournament_final_standings.csv"
 
 MATCH_COLUMNS = [
     'StageID',
@@ -51,7 +54,36 @@ MATCH_COLUMNS = [
     'Team2',
     'Team2ID',
     'TeamGameNumber',
+    'StageName',
+    'GroupName',
 ]
+
+TEAM_MATCH_COLUMNS = [
+    'TeamMatchID',
+    'TournamentID',
+    'TournamentName',
+    'StageID',
+    'StageName',
+    'StageSequence',
+    'StageType',
+    'GroupName',
+    'RoundNumber',
+    'PlayoffGameNumber',
+    'Team1',
+    'Team1ID',
+    'Team2',
+    'Team2ID',
+    'Score1',
+    'Score2',
+    'Overtime',
+    'Walkover',
+    'Status',
+    'Date',
+    'GamesInProtocol',
+    'CarriedTo',
+]
+
+NOT_STARTED_STATUS = "Not started"
 
 # Mapping of playoff stage names to fraction values
 PLAYOFF_STAGE_MAP = {
@@ -184,6 +216,34 @@ def _round_number(table) -> Optional[float]:
         return None
     round_match = TOUR_RE.search(element_text_stripped(header))
     return float(round_match.group(1)) if round_match else None
+
+def _preceding_subheader_text(el) -> Optional[str]:
+    # Closest div.subheader before the element's .gr_match block (or itself).
+    node = el
+    while node is not None:
+        for sibling in node.itersiblings(preceding=True):
+            if sibling.tag == 'div' and _has_class(sibling, 'subheader'):
+                text = element_text_stripped(sibling)
+                return text or None
+        parent = node.getparent()
+        if parent is None or parent.get('id') == 'main' or parent.tag == 'body':
+            return None
+        node = parent
+    return None
+
+def _group_name(table) -> Optional[str]:
+    """
+    Group of a round-robin tour table: the link in its "N Tour - <group>"
+    header, else the subheader above the table ("Группа 2", "Высшая лига").
+    """
+    header = _first(_descendants(table, 'th', lambda th: 'Tour' in element_text(th)))
+    if header is not None:
+        link = _first(_descendants(header, 'a'))
+        if link is not None:
+            name = element_text(link).strip()
+            if name:
+                return name
+    return _preceding_subheader_text(table)
 
 def _iter_playoff_series(root) -> Iterator[Tuple[Optional[float], Any]]:
     """
@@ -359,12 +419,14 @@ def parse_individual_stage_matches(root, url: str) -> List[Dict[str, Any]]:
                     'Stage': 'Playoff',
                     'RoundNumber': playoff_fraction,
                     'PlayoffGameNumber': game_number,
+                    'GroupName': None,
                 })
         return match_info
 
     # Scrape round-robin matches
     for table in _descendants(root, 'table', lambda t: _has_class(t, 'grTable')):
         round_number = _round_number(table)
+        group_name = _group_name(table)
 
         for row in _match_rows(table):
             score = _first_result_cell(row)
@@ -400,6 +462,7 @@ def parse_individual_stage_matches(root, url: str) -> List[Dict[str, Any]]:
                 'Stage': 'Round-Robin',
                 'RoundNumber': round_number,
                 'PlayoffGameNumber': None,
+                'GroupName': group_name,
             })
 
     return match_info
@@ -412,8 +475,14 @@ def parse_team_child_matches(root, context: Dict[str, Any]) -> List[Dict[str, An
     team_game_number = 0
 
     for row in _match_rows(root):
-        player1_name, player1_id = extract_name_and_id(_first(_links_in_class_cell(row, 'ma_name1')))
-        player2_name, player2_id = extract_name_and_id(_first(_links_in_class_cell(row, 'ma_name2')))
+        # Take the two player cells by position, not by class: some protocols
+        # mark both cells "ma_name2" (match 15222), which used to drop every
+        # game of the protocol.
+        players = _links_in_name_cells(row)
+        if len(players) < 2:
+            continue
+        player1_name, player1_id = extract_name_and_id(players[0])
+        player2_name, player2_id = extract_name_and_id(players[1])
         if not player1_id or not player2_id:
             continue
 
@@ -443,11 +512,79 @@ def parse_team_child_matches(root, context: Dict[str, Any]) -> List[Dict[str, An
             'Team2': context.get('Team2'),
             'Team2ID': context.get('Team2ID'),
             'TeamGameNumber': team_game_number,
+            'GroupName': context.get('GroupName'),
         })
 
     return child_matches
 
-def collect_team_match_contexts(root, url: str) -> List[Dict[str, Any]]:
+def _saved_match_ids(root) -> List[str]:
+    """
+    IDs of the matches in a stage page's "Saved results from «...»" section:
+    team matches carried over from an earlier stage (ITHF-style final groups).
+    """
+    ids = []
+    for saved in _descendants(root, 'div', lambda div: _has_class(div, 'saved-matches')):
+        for row in _match_rows(saved):
+            match_id = extract_match_id(row.get('id'))
+            if match_id:
+                ids.append(match_id)
+        for cell in _descendants(saved, 'td', lambda td: bool(td.get('data-match-id'))):
+            match_id = extract_match_id(cell.get('data-match-id'))
+            if match_id:
+                ids.append(match_id)
+    return list(dict.fromkeys(ids))
+
+def _team_score_fields(cell) -> Dict[str, Any]:
+    """Score, overtime, walkover and status of a team match result cell."""
+    parsed = parse_score_cell(cell)
+    title = (cell.get('title') or '').strip() if cell is not None else ''
+    text = element_text(cell) if cell is not None else ''
+    if parsed:
+        score1, score2, overtime, walkover = parsed
+    else:
+        score1 = score2 = None
+        overtime = 'Yes' if '(OT)' in text else 'No'
+        walkover = 'Yes' if '(W.O)' in text else 'No'
+    status = title or ('Finished' if parsed else NOT_STARTED_STATUS)
+    return {
+        'Score1': score1,
+        'Score2': score2,
+        'Overtime': overtime,
+        'Walkover': walkover,
+        'Status': status,
+    }
+
+def _series_decided(serie, games_in_series: int) -> bool:
+    """
+    True when a playoff series has a winner: one side's total in the series
+    score cell (the result cell without a data-match-id) reaches a majority
+    of the series' games.
+    """
+    totals = [
+        td for td in _descendants(serie, 'td', _is_result_cell)
+        if not td.get('data-match-id')
+    ]
+    parsed = parse_score_cell(totals[-1]) if totals else None
+    if not parsed or games_in_series < 1:
+        return False
+    return max(parsed[0], parsed[1]) >= games_in_series // 2 + 1
+
+def collect_team_stage_matches(
+    root,
+    url: str,
+    tournament_finished: bool = False,
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """
+    Every team match on a team stage's "Schedule and results" page, played or
+    not, plus the IDs of matches carried over from an earlier stage.
+
+    Byes ("Rest") are skipped. In a playoff series the games with a score
+    are returned, plus the next game while the series is not decided yet; the
+    empty cells after a decided series are never played. Organisers often set
+    up more games than they play (a best of 7 decided after one game), so in
+    a finished tournament no game after a played one counts as upcoming.
+    """
+    carried_ids = _saved_match_ids(root)
     _remove_saved_matches(root)
     contexts = []
 
@@ -458,13 +595,22 @@ def collect_team_match_contexts(root, url: str) -> List[Dict[str, Any]]:
                 continue
             team1_name, team1_id = extract_team_name_and_id(teams[0])
             team2_name, team2_id = extract_team_name_and_id(teams[1])
+            if not team1_id or not team2_id:
+                continue
 
-            for game_number, score in enumerate(_series_game_cells(serie), start=1):
-                if not parse_score_cell(score):
+            cells = _series_game_cells(serie)
+            played = [cell for cell in cells if parse_score_cell(cell)]
+            decided = (tournament_finished and bool(played)) or _series_decided(serie, len(cells))
+            # The next game of a series that is not decided yet is upcoming.
+            upcoming = None
+            if not decided:
+                upcoming = next((cell for cell in cells if cell not in played), None)
+            for game_number, cell in enumerate(cells, start=1):
+                if cell not in played and cell is not upcoming:
                     continue
                 contexts.append({
                     'SourceURL': url,
-                    'TeamMatchID': extract_match_id(score.get('data-match-id')),
+                    'TeamMatchID': extract_match_id(cell.get('data-match-id')),
                     'Team1': team1_name,
                     'Team1ID': team1_id,
                     'Team2': team2_name,
@@ -472,16 +618,16 @@ def collect_team_match_contexts(root, url: str) -> List[Dict[str, Any]]:
                     'Stage': 'Playoff',
                     'RoundNumber': playoff_fraction,
                     'PlayoffGameNumber': game_number,
+                    'GroupName': None,
+                    **_team_score_fields(cell),
                 })
-        return contexts
+        return contexts, carried_ids
 
     for table in _descendants(root, 'table', lambda t: _has_class(t, 'grTable')):
         round_number = _round_number(table)
+        group_name = _group_name(table)
 
         for row in _match_rows(table):
-            if not parse_score_cell(_first_result_cell(row)):
-                continue
-
             team1_name, team1_id = extract_team_name_and_id(_first(_links_in_class_cell(row, 'ma_name1')))
             team2_name, team2_id = extract_team_name_and_id(_first(_links_in_class_cell(row, 'ma_name2')))
             if not team1_id or not team2_id:
@@ -497,9 +643,106 @@ def collect_team_match_contexts(root, url: str) -> List[Dict[str, Any]]:
                 'Stage': 'Round-Robin',
                 'RoundNumber': round_number,
                 'PlayoffGameNumber': None,
+                'GroupName': group_name,
+                **_team_score_fields(_first_result_cell(row)),
             })
 
-    return contexts
+    return contexts, carried_ids
+
+def collect_team_match_contexts(root, url: str) -> List[Dict[str, Any]]:
+    """Played team matches (with a score) on a team stage page."""
+    contexts, _ = collect_team_stage_matches(root, url)
+    return [context for context in contexts if context.get('Score1') is not None]
+
+def _info_value(root, label: str):
+    for table in _descendants(root, 'table', lambda t: _has_class(t, 'iTable')):
+        for row in _descendants(table, 'tr'):
+            th = _first(_descendants(row, 'th'))
+            td = _first(_descendants(row, 'td'))
+            if th is not None and td is not None and element_text_stripped(th) == label:
+                return td
+    return None
+
+def parse_team_match_detail(root, context: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Parse a team match page (/eng/match/id/{id}/): the team score in the
+    header, the status and group from the info table, and the games of the
+    match protocol. The protocol can be empty or only partly filled in.
+    """
+    header_scores = []
+    for table in _descendants(root, 'table', lambda t: _has_class(t, 'miTable')):
+        for th in _descendants(table, 'th', lambda th: _has_class(th, 'res')):
+            header_scores.append(safe_int(element_text_stripped(th)))
+        break
+
+    status_cell = _info_value(root, 'Status')
+    group_cell = _info_value(root, 'Group')
+    stage_cell = _info_value(root, 'Stage')
+
+    games = parse_team_child_matches(root, context)
+    return {
+        'Score1': header_scores[0] if len(header_scores) == 2 else None,
+        'Score2': header_scores[1] if len(header_scores) == 2 else None,
+        'Status': element_text_stripped(status_cell) if status_cell is not None else None,
+        'GroupName': element_text_stripped(group_cell) if group_cell is not None else None,
+        'StageName': element_text_stripped(stage_cell) if stage_cell is not None else None,
+        'Games': games,
+    }
+
+def protocol_totals(games: List[Dict[str, Any]]) -> Dict[str, Tuple[float, float]]:
+    """Ways a team score is commonly counted from its games."""
+    wins1 = sum(1 for g in games if g['GoalsPlayer1'] > g['GoalsPlayer2'])
+    wins2 = sum(1 for g in games if g['GoalsPlayer2'] > g['GoalsPlayer1'])
+    draws = sum(1 for g in games if g['GoalsPlayer1'] == g['GoalsPlayer2'])
+    return {
+        'wins': (wins1, wins2),
+        'points': (2 * wins1 + draws, 2 * wins2 + draws),
+        'points_3': (3 * wins1 + draws, 3 * wins2 + draws),
+        'half_points': (wins1 + draws / 2, wins2 + draws / 2),
+        'goals': (
+            sum(g['GoalsPlayer1'] for g in games),
+            sum(g['GoalsPlayer2'] for g in games),
+        ),
+    }
+
+def protocol_adds_up(score1, score2, games: List[Dict[str, Any]]) -> bool:
+    """
+    True when the protocol's games give the team score as wins, points
+    (2 or 3 per win and 1 per draw, or 1 and 0.5) or goals. Only meaningful for a
+    match with a score and at least one game.
+    """
+    return (score1, score2) in protocol_totals(games).values()
+
+def build_team_match_context(context: Dict[str, Any], detail: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Combine the stage page row with the match page: the match page header
+    score and status win when present (they are the official result).
+    """
+    row = dict(context)
+    games = None
+    if detail is not None:
+        if detail.get('Score1') is not None and detail.get('Score2') is not None:
+            row['Score1'] = detail['Score1']
+            row['Score2'] = detail['Score2']
+        if detail.get('Status'):
+            row['Status'] = detail['Status']
+        if not row.get('GroupName') and detail.get('GroupName') and row.get('Stage') != 'Playoff':
+            row['GroupName'] = detail['GroupName']
+        row['DetailStageName'] = detail.get('StageName')
+        games = detail.get('Games') or []
+    row['GamesInProtocol'] = len(games) if games is not None else None
+
+    if games and row.get('Score1') is not None and row.get('Score2') is not None:
+        if not protocol_adds_up(row['Score1'], row['Score2'], games):
+            logging.warning(
+                "Team match %s: %s game(s) in the protocol do not add up to the team score %s : %s (%s)",
+                row.get('TeamMatchID'), len(games), row['Score1'], row['Score2'],
+                ", ".join(f"{k} {a:g}:{b:g}" for k, (a, b) in protocol_totals(games).items()),
+            )
+            row['ProtocolAddsUp'] = False
+        else:
+            row['ProtocolAddsUp'] = True
+    return row
 
 def parse_team_stage_matches(
     root,
@@ -583,6 +826,7 @@ def build_output_row(
     tournament_name: str,
     tournament_date: str,
     tournament_type: str,
+    stage_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     return {
         'StageID': safe_int(stage_id),
@@ -609,6 +853,40 @@ def build_output_row(
         'Team2': match.get('Team2'),
         'Team2ID': safe_int(match.get('Team2ID')),
         'TeamGameNumber': safe_int(match.get('TeamGameNumber')),
+        'StageName': stage_name or match.get('StageName') or None,
+        'GroupName': match.get('GroupName') or None,
+    }
+
+def build_team_match_row(
+    match: Dict[str, Any],
+    stage_row: Dict[str, str],
+    tournament_id: str,
+    tournament_name: str,
+    tournament_date: str,
+) -> Dict[str, Any]:
+    return {
+        'TeamMatchID': safe_int(match.get('TeamMatchID')),
+        'TournamentID': safe_int(tournament_id),
+        'TournamentName': tournament_name,
+        'StageID': safe_int(stage_row.get('StageID')),
+        'StageName': stage_row.get('StageName') or match.get('DetailStageName') or None,
+        'StageSequence': safe_int(stage_row.get('StageSequence')),
+        'StageType': match.get('Stage'),
+        'GroupName': match.get('GroupName') or None,
+        'RoundNumber': match.get('RoundNumber'),
+        'PlayoffGameNumber': match.get('PlayoffGameNumber'),
+        'Team1': match.get('Team1'),
+        'Team1ID': safe_int(match.get('Team1ID')),
+        'Team2': match.get('Team2'),
+        'Team2ID': safe_int(match.get('Team2ID')),
+        'Score1': match.get('Score1'),
+        'Score2': match.get('Score2'),
+        'Overtime': match.get('Overtime'),
+        'Walkover': match.get('Walkover'),
+        'Status': match.get('Status'),
+        'Date': tournament_date,
+        'GamesInProtocol': match.get('GamesInProtocol'),
+        'CarriedTo': None,
     }
 
 def is_final_status(metadata_row: Optional[Dict[str, str]]) -> bool:
@@ -618,6 +896,8 @@ def resolve_tournament(
     tournament_id: str,
     metadata_row: Optional[Dict[str, str]],
     stage_rows: List[Dict[str, str]],
+    force_live: bool = False,
+    standings_out: Optional[Dict[str, List[Dict[str, str]]]] = None,
 ) -> Tuple[Dict[str, str], List[Dict[str, str]], bool]:
     """
     Return (metadata_row, stage_rows, fetched_live) for a tournament.
@@ -626,8 +906,10 @@ def resolve_tournament(
     anything that can still change (missing cache, not yet finished) the live
     tournament page is read, so stages added after the tournament was first
     discovered (typically playoffs) and changed dates are picked up.
+    ``force_live`` reads the live page for finished tournaments too. The final
+    standings of a live page are stored in ``standings_out`` when given.
     """
-    if metadata_row and stage_rows and is_final_status(metadata_row):
+    if metadata_row and stage_rows and is_final_status(metadata_row) and not force_live:
         return metadata_row, stage_rows, False
 
     tournament_url = f"{BASE_URL}/eng/tournament/id/{tournament_id}/"
@@ -641,6 +923,10 @@ def resolve_tournament(
 
     live_metadata = tournament_metadata.parse_tournament_metadata(soup, tournament_url, fallback_id=tournament_id)
     live_stages = tournament_metadata.parse_tournament_stages(soup, tournament_id, BASE_URL)
+    if standings_out is not None:
+        standings = tournament_metadata.parse_final_standings(soup, tournament_id)
+        if standings:
+            standings_out[str(tournament_id)] = standings
     if metadata_row and not (live_metadata.get('Type') or live_metadata.get('Status')):
         # The page did not render tournament info; don't overwrite good cache.
         live_metadata = metadata_row
@@ -656,6 +942,8 @@ class _TournamentJob:
         self.pending = 0
         self.failed = False
         self.rows: List[Dict[str, Any]] = []
+        self.team_rows: List[Dict[str, Any]] = []
+        self.carried: Dict[str, List[str]] = {}
 
     def add_matches(self, stage_row: Dict[str, str], matches: List[Dict[str, Any]]) -> None:
         metadata = self.metadata
@@ -668,18 +956,78 @@ class _TournamentJob:
                 metadata.get('Name') or 'Unknown',
                 metadata.get('Date') or '',
                 metadata.get('Type') or 'Unknown',
+                stage_row.get('StageName') or match.get('StageName'),
             ))
+
+    def add_team_match(self, stage_row: Dict[str, str], match: Dict[str, Any]) -> None:
+        self.team_rows.append(build_team_match_row(
+            match,
+            stage_row,
+            self.tournament_id,
+            self.metadata.get('Name') or 'Unknown',
+            self.metadata.get('Date') or '',
+        ))
+
+    def add_carried(self, stage_row: Dict[str, str], match_ids: List[str]) -> None:
+        stage_id = stage_row.get('StageID', '')
+        for match_id in match_ids:
+            self.carried.setdefault(str(match_id), []).append(stage_id)
+
+    def finished_team_rows(self) -> List[Dict[str, Any]]:
+        """
+        One row per team match, under the stage where it was played (the
+        earliest stage that lists it as its own), with the later stages that
+        list it as a saved result in CarriedTo.
+        """
+        def order(row):
+            return (
+                row.get('StageSequence') if row.get('StageSequence') is not None else 1 << 30,
+                row.get('StageID') or 0,
+            )
+
+        rows: Dict[int, Dict[str, Any]] = {}
+        later_stages: Dict[int, List[int]] = {}
+        for row in sorted(self.team_rows, key=order):
+            match_id = row.get('TeamMatchID')
+            if match_id is None:
+                continue
+            if match_id in rows:
+                later_stages.setdefault(match_id, []).append(row.get('StageID'))
+                continue
+            rows[match_id] = row
+
+        for match_id, row in rows.items():
+            carried = [safe_int(stage_id) for stage_id in self.carried.get(str(match_id), [])]
+            carried += later_stages.get(match_id, [])
+            carried = sorted({stage for stage in carried if stage is not None and stage != row.get('StageID')})
+            row['CarriedTo'] = ",".join(str(stage) for stage in carried) or None
+        return list(rows.values())
 
 def _fetch_individual_stage(stage_url: str) -> List[Dict[str, Any]]:
     return get_match_info(utils.get_thread_session(), stage_url)
 
-def _fetch_team_stage(stage_url: str) -> List[Dict[str, Any]]:
+def _fetch_team_stage(stage_url: str, tournament_finished: bool = False) -> Tuple[List[Dict[str, Any]], List[str]]:
     root = fetch_page(utils.get_thread_session(), stage_url)
-    return [c for c in collect_team_match_contexts(root, stage_url) if c.get('TeamMatchID')]
+    contexts, carried_ids = collect_team_stage_matches(root, stage_url, tournament_finished)
+    return [c for c in contexts if c.get('TeamMatchID')], carried_ids
 
-def _fetch_team_detail(context: Dict[str, Any]) -> List[Dict[str, Any]]:
+def _fetch_team_detail(context: Dict[str, Any]) -> Dict[str, Any]:
     root = fetch_page(utils.get_thread_session(), team_match_detail_url(str(context['TeamMatchID'])))
-    return parse_team_child_matches(root, context)
+    return parse_team_match_detail(root, context)
+
+def can_reuse_team_match(context: Dict[str, Any], known: Optional[Dict[str, Any]]) -> bool:
+    """
+    A team match already stored as Finished, with the same score on the stage
+    page, does not need its match page fetched again.
+    """
+    if not known or known.get('Status') != FINAL_STATUS or context.get('Status') != FINAL_STATUS:
+        return False
+    # A null GamesInProtocol means the match page could not be read last time.
+    if known.get('GamesInProtocol') is None:
+        return False
+    if context.get('Score1') is None:
+        return False
+    return (safe_int(known.get('Score1')), safe_int(known.get('Score2'))) == (context['Score1'], context['Score2'])
 
 def get_tournament_matches(
     tournament_urls: List[str],
@@ -689,6 +1037,11 @@ def get_tournament_matches(
     stages_by_id: Optional[Dict[str, List[Dict[str, str]]]] = None,
     team_detail_workers: int = 5,
     live_updates: Optional[Dict[str, Tuple[Dict[str, str], List[Dict[str, str]]]]] = None,
+    team_match_rows: Optional[List[Dict[str, Any]]] = None,
+    known_team_matches: Optional[Dict[int, Tuple[Dict[str, Any], List[Dict[str, Any]]]]] = None,
+    force_live_ids: Optional[Set[str]] = None,
+    standings_out: Optional[Dict[str, List[Dict[str, str]]]] = None,
+    stored_team_games: Optional[Dict[int, List[Dict[str, Any]]]] = None,
 ) -> pd.DataFrame:
     """
     Scrape all played matches for the given tournaments.
@@ -700,7 +1053,20 @@ def get_tournament_matches(
 
     When ``live_updates`` is given, it receives the metadata and stage rows
     read from live tournament pages, keyed by tournament ID.
+
+    For team tournaments every team match on the stage pages is read, played
+    or not, and appended to ``team_match_rows`` when given. Matches in
+    ``known_team_matches`` (TeamMatchID -> (team match row, game rows)) that
+    are Finished with an unchanged score reuse the stored rows instead of
+    fetching the match page again. Tournaments in ``force_live_ids`` are read
+    from the live tournament page even when finished. Final standings from
+    live tournament pages go to ``standings_out``. When a match page cannot be
+    loaded, the games stored for that match in ``stored_team_games``
+    (TeamMatchID -> game rows) are kept instead of being dropped.
     """
+    stored_team_games = stored_team_games or {}
+    known_team_matches = known_team_matches or {}
+    force_live_ids = force_live_ids or set()
     metadata_by_id = metadata_by_id or {}
     stages_by_id = stages_by_id or {}
 
@@ -728,7 +1094,10 @@ def get_tournament_matches(
                 return
             if not job.failed:
                 all_matches.extend(job.rows)
+                if team_match_rows is not None:
+                    team_match_rows.extend(job.finished_team_rows())
             job.rows = []
+            job.team_rows = []
             progress.update(1)
 
         def fail(job: _TournamentJob, exc: BaseException) -> None:
@@ -742,6 +1111,8 @@ def get_tournament_matches(
                 job.tournament_id,
                 metadata_by_id.get(job.tournament_id),
                 stages_by_id.get(job.tournament_id, []),
+                job.tournament_id in force_live_ids,
+                standings_out,
             )
 
         while pending:
@@ -752,6 +1123,14 @@ def get_tournament_matches(
             except Exception as exc:
                 if kind == 'detail':
                     logging.warning("Failed loading team match detail %s: %s", payload[1].get('TeamMatchID'), exc)
+                    # Keep the team match from the stage page, and the games stored
+                    # for it before; the protocol is unknown otherwise.
+                    team_match = build_team_match_context(payload[1], None)
+                    stored = stored_team_games.get(safe_int(payload[1].get('TeamMatchID')))
+                    # GamesInProtocol stays null, so the next run fetches the page again.
+                    if stored:
+                        job.rows.extend(dict(game) for game in stored)
+                    job.add_team_match(payload[0], team_match)
                 else:
                     fail(job, exc)
                 finish(job)
@@ -774,16 +1153,38 @@ def get_tournament_matches(
                         continue
                     stage_url = stage_row.get('StageURL') or f"{BASE_URL}/eng/tournament/stage/{stage_id}/matches/?print"
                     if is_team:
-                        submit('team_stage', job, stage_row, _fetch_team_stage, stage_url)
+                        submit('team_stage', job, stage_row, _fetch_team_stage, stage_url,
+                               is_final_status(metadata_row))
                     else:
                         submit('stage', job, stage_row, _fetch_individual_stage, stage_url)
             elif kind == 'stage':
                 job.add_matches(payload, result)
             elif kind == 'team_stage':
-                for context in result:
+                contexts, carried_ids = result
+                job.add_carried(payload, carried_ids)
+                for context in contexts:
+                    known = known_team_matches.get(safe_int(context.get('TeamMatchID')))
+                    if known and can_reuse_team_match(context, known[0]):
+                        known_row, known_games = known
+                        reused = build_team_match_context(context, None)
+                        reused['GamesInProtocol'] = known_row.get('GamesInProtocol')
+                        reused['DetailStageName'] = known_row.get('StageName')
+                        job.add_team_match(payload, reused)
+                        # Rebuild the stored games with the current tournament,
+                        # stage and team match context (dates and names can change).
+                        for game in known_games:
+                            game = dict(game)
+                            for key in ('Stage', 'RoundNumber', 'PlayoffGameNumber', 'TeamMatchID',
+                                        'Team1', 'Team1ID', 'Team2', 'Team2ID', 'GroupName'):
+                                if context.get(key) is not None:
+                                    game[key] = context[key]
+                            job.add_matches(payload, [game])
+                        continue
                     submit('detail', job, (payload, context), _fetch_team_detail, context)
             elif kind == 'detail':
-                job.add_matches(payload[0], result)
+                stage_row, context = payload
+                job.add_matches(stage_row, result['Games'])
+                job.add_team_match(stage_row, build_team_match_context(context, result))
             finish(job)
 
     df = pd.DataFrame(all_matches, columns=MATCH_COLUMNS)
@@ -799,6 +1200,8 @@ def get_tournament_matches(
     df['Team1ID'] = pd.to_numeric(df['Team1ID'], errors='coerce', downcast='integer')
     df['Team2ID'] = pd.to_numeric(df['Team2ID'], errors='coerce', downcast='integer')
     df['TeamGameNumber'] = pd.to_numeric(df['TeamGameNumber'], errors='coerce', downcast='integer')
+    df['StageName'] = df['StageName'].astype('string')
+    df['GroupName'] = df['GroupName'].astype('string')
 
     # Format 'Date' to string for Parquet compatibility.
     df['Date'] = df['Date'].apply(normalize_output_date)
@@ -811,6 +1214,45 @@ def get_tournament_matches(
     df = df[~((df['TournamentType'] != 'Team') & (df['Stage'] == 'Playoff') & (df['GoalsPlayer1'] == df['GoalsPlayer2']))]
     df.reset_index(drop=True, inplace=True)
 
+    return df
+
+def build_team_matches_frame(rows: List[Dict[str, Any]]) -> pd.DataFrame:
+    """Team match rows as a DataFrame with stable, nullable dtypes."""
+    df = pd.DataFrame(rows, columns=TEAM_MATCH_COLUMNS)
+    for column in ['TeamMatchID', 'TournamentID', 'StageID', 'StageSequence', 'Team1ID', 'Team2ID',
+                   'Score1', 'Score2', 'GamesInProtocol']:
+        df[column] = pd.to_numeric(df[column], errors='coerce').astype('Int64')
+    for column in ['RoundNumber', 'PlayoffGameNumber']:
+        df[column] = pd.to_numeric(df[column], errors='coerce').astype('float64')
+    for column in ['TournamentName', 'StageName', 'StageType', 'GroupName', 'Team1', 'Team2',
+                   'Overtime', 'Walkover', 'Status', 'CarriedTo']:
+        df[column] = df[column].astype('string')
+    df['Date'] = df['Date'].apply(normalize_output_date).astype('string')
+    df = df.drop_duplicates(subset=['TeamMatchID'], keep='last')
+    df = df.sort_values(
+        by=['Date', 'TournamentID', 'StageSequence', 'StageID', 'RoundNumber', 'PlayoffGameNumber', 'TeamMatchID'],
+        na_position='last',
+    )
+    return df.reset_index(drop=True)
+
+def fill_stage_names(df: pd.DataFrame, stages_by_id: Dict[str, List[Dict[str, str]]]) -> pd.DataFrame:
+    """Fill missing StageName values from the stage cache, by StageID."""
+    names = {
+        safe_int(stage.get('StageID')): stage.get('StageName')
+        for stages in stages_by_id.values()
+        for stage in stages
+        if stage.get('StageName')
+    }
+    if 'StageName' not in df.columns:
+        df['StageName'] = pd.NA
+    if 'GroupName' not in df.columns:
+        df['GroupName'] = pd.NA
+    df['StageName'] = df['StageName'].astype('string')
+    df['GroupName'] = df['GroupName'].astype('string')
+    missing = df['StageName'].isna()
+    if missing.any() and names:
+        stage_ids = pd.to_numeric(df.loc[missing, 'StageID'], errors='coerce')
+        df.loc[missing, 'StageName'] = stage_ids.map(names).astype('string')
     return df
 
 def save_live_updates(
@@ -925,8 +1367,56 @@ def is_settled_without_matches(
     scraped_at = _parse_scraped_at(metadata_row.get('ScrapedAt'))
     return scraped_at is not None and scraped_at < known_before
 
-# Main execution
-if __name__ == "__main__":
+def known_team_matches_from(
+    team_df: pd.DataFrame,
+    matches_df: pd.DataFrame,
+) -> Dict[int, Tuple[Dict[str, Any], List[Dict[str, Any]]]]:
+    """
+    Finished team matches already stored, with their game rows, keyed by
+    TeamMatchID, so a refresh does not fetch their match pages again.
+    """
+    if team_df.empty or 'Status' not in team_df.columns:
+        return {}
+    finished = team_df[team_df['Status'] == FINAL_STATUS]
+    if finished.empty:
+        return {}
+    games_by_match = stored_team_games_from(matches_df, finished['TeamMatchID'])
+    known = {}
+    for row in finished.to_dict('records'):
+        row = {key: (None if pd.isna(value) else value) for key, value in row.items()}
+        known[int(row['TeamMatchID'])] = (row, games_by_match.get(int(row['TeamMatchID']), []))
+    return known
+
+def stored_team_games_from(
+    matches_df: pd.DataFrame,
+    team_match_ids: Optional[pd.Series] = None,
+) -> Dict[int, List[Dict[str, Any]]]:
+    """Stored game rows of team matches, keyed by TeamMatchID."""
+    games_by_match: Dict[int, List[Dict[str, Any]]] = {}
+    if matches_df.empty or 'TeamMatchID' not in matches_df.columns:
+        return games_by_match
+    games = matches_df[matches_df['TeamMatchID'].notna()]
+    if team_match_ids is not None:
+        games = games[games['TeamMatchID'].isin(team_match_ids.dropna().astype('float64'))]
+    for row in games.to_dict('records'):
+        row = {key: (None if (not isinstance(value, (list, dict)) and pd.isna(value)) else value)
+               for key, value in row.items()}
+        games_by_match.setdefault(int(row['TeamMatchID']), []).append(row)
+    return games_by_match
+
+def merge_refreshed(
+    existing: pd.DataFrame,
+    new: pd.DataFrame,
+    refreshed_ids: Set[str],
+) -> pd.DataFrame:
+    """Drop the existing rows of refreshed tournaments, then append the new rows."""
+    if existing.empty:
+        return new
+    if refreshed_ids:
+        existing = existing[~id_strings(existing["TournamentID"]).isin(refreshed_ids).fillna(False)]
+    return pd.concat([existing, new], ignore_index=True)
+
+def main() -> None:
     utils.setup_logging()
 
     parser = argparse.ArgumentParser(description="Scrape matches.")
@@ -950,6 +1440,14 @@ if __name__ == "__main__":
         action="store_true",
         help="Re-scrape finished tournaments that have never produced any matches (skipped by default).",
     )
+    parser.add_argument(
+        "--refresh-team-events",
+        action="store_true",
+        help=(
+            "Re-scrape every team tournament from its live tournament page and replace its rows, "
+            "including team matches with an empty protocol."
+        ),
+    )
     args = parser.parse_args()
 
     # Ensure data directory exists
@@ -967,24 +1465,35 @@ if __name__ == "__main__":
         cached_stage_count,
         len(stages_by_id),
     )
+    team_ids = {
+        tournament_id for tournament_id, row in metadata_by_id.items()
+        if (row.get('Type') or '').lower() == 'team'
+    }
 
-    # Parquet output file
-    output_file = DATA_DIR / "scraped_matches.parquet"
+    output_file = MATCHES_FILE
 
     # Determine already scraped TournamentIDs
     scraped_ids = set()
     refresh_ids = set()
     existing_df = pd.DataFrame()
+    existing_team_df = pd.DataFrame()
     today = pd.Timestamp.today().normalize()
     if args.full:
         logging.info("FULL SCRAPE MODE: Ignoring existing data. Will look at all tournaments.")
     elif output_file.exists():
         existing_df = pd.read_parquet(output_file)
-        existing_ids = id_strings(existing_df["TournamentID"])
+        if TEAM_MATCHES_FILE.exists():
+            existing_team_df = pd.read_parquet(TEAM_MATCHES_FILE)
+        # A tournament counts as scraped when it has games or team matches.
+        seen = pd.concat([
+            existing_df[["TournamentID", "Date"]],
+            existing_team_df[["TournamentID", "Date"]] if not existing_team_df.empty else None,
+        ], ignore_index=True)
+        existing_ids = id_strings(seen["TournamentID"])
         scraped_ids = set(existing_ids.dropna().unique())
         logging.info(f"INCREMENTAL MODE: Found {len(scraped_ids)} already scraped tournaments.")
-        if args.refresh_recent_days > 0 and "Date" in existing_df.columns:
-            dates = pd.to_datetime(existing_df["Date"], errors="coerce")
+        if args.refresh_recent_days > 0:
+            dates = pd.to_datetime(seen["Date"], errors="coerce")
             cutoff = today - pd.Timedelta(days=args.refresh_recent_days)
             refresh_ids = set(existing_ids[dates >= cutoff].dropna().unique())
             logging.info(
@@ -1009,6 +1518,9 @@ if __name__ == "__main__":
                     len(unfinished_ids - refresh_ids),
                 )
             refresh_ids |= unfinished_ids
+        if args.refresh_team_events:
+            logging.info("Will refresh all %s team tournaments.", len(team_ids))
+            refresh_ids |= team_ids
         scraped_ids -= refresh_ids
 
     # Filter tournament URLs to only those not already scraped
@@ -1024,7 +1536,8 @@ if __name__ == "__main__":
             known_before = datetime.now(timezone.utc) - timedelta(days=7)
             settled = [
                 url for url in tournament_urls_to_scrape
-                if is_settled_without_matches(
+                if not (args.refresh_team_events and extract_id_from_url(url) in team_ids)
+                and is_settled_without_matches(
                     metadata_by_id.get(extract_id_from_url(url)),
                     settled_cutoff,
                     known_before,
@@ -1041,38 +1554,60 @@ if __name__ == "__main__":
     num_skipped = len(tournament_urls) - len(tournament_urls_to_scrape)
     logging.info(f"Skipping {num_skipped} tournaments already scraped out of {len(tournament_urls)} total. {len(tournament_urls_to_scrape)} left to scrape.")
 
-    logging.info(f"Scraping {len(tournament_urls_to_scrape)} tournaments (after filtering and limiting)")
-
-    if tournament_urls_to_scrape:
-        live_updates: Dict[str, Tuple[Dict[str, str], List[Dict[str, str]]]] = {}
-        df = get_tournament_matches(
-            tournament_urls_to_scrape,
-            existing_stage_ids=set(),
-            max_workers=args.workers,
-            metadata_by_id=metadata_by_id,
-            stages_by_id=stages_by_id,
-            live_updates=live_updates,
-        )
-        logging.info(f"Total matches scraped: {len(df)}")
-        logging.info(f"DataFrame shape: {df.shape}")
-
-        # Append to Parquet (or create new)
-        if output_file.exists() and not args.full:
-            # Incremental append
-            refreshed_ids = set(id_strings(df["TournamentID"]).dropna().unique()) & refresh_ids
-            base_df = existing_df
-            if refreshed_ids:
-                base_df = existing_df[~id_strings(existing_df["TournamentID"]).isin(refreshed_ids).fillna(False)]
-                logging.info("Replacing existing rows for %s refreshed tournaments.", len(refreshed_ids))
-            combined_df = pd.concat([base_df, df], ignore_index=True)
-            combined_df = drop_duplicate_matches(combined_df)
-            combined_df.to_parquet(output_file, index=False)
-            logging.info(f"Appended matches to {output_file}")
-        else:
-            # Full overwrite or new file
-            df.to_parquet(output_file, index=False)
-            logging.info(f"Saved (overwritten) matches to {output_file}")
-
-        save_live_updates(live_updates, metadata_by_id, stages_by_id)
-    else:
+    if not tournament_urls_to_scrape:
         logging.info("No new tournaments to scrape.")
+        return
+
+    live_updates: Dict[str, Tuple[Dict[str, str], List[Dict[str, str]]]] = {}
+    team_rows: List[Dict[str, Any]] = []
+    standings: Dict[str, List[Dict[str, str]]] = {}
+    df = get_tournament_matches(
+        tournament_urls_to_scrape,
+        existing_stage_ids=set(),
+        max_workers=args.workers,
+        metadata_by_id=metadata_by_id,
+        stages_by_id=stages_by_id,
+        live_updates=live_updates,
+        team_match_rows=team_rows,
+        known_team_matches=known_team_matches_from(existing_team_df, existing_df),
+        force_live_ids=team_ids if args.refresh_team_events else set(),
+        standings_out=standings,
+        stored_team_games=stored_team_games_from(existing_df),
+    )
+    team_df = build_team_matches_frame(team_rows)
+    logging.info(f"Total matches scraped: {len(df)}")
+    logging.info(f"Team matches scraped: {len(team_df)}")
+
+    all_stages = dict(stages_by_id)
+    all_stages.update({tid: stages for tid, (_, stages) in live_updates.items() if stages})
+
+    if output_file.exists() and not args.full:
+        refreshed_ids = (
+            set(id_strings(df["TournamentID"]).dropna().unique())
+            | set(id_strings(team_df["TournamentID"]).dropna().unique())
+        ) & refresh_ids
+        if refreshed_ids:
+            logging.info("Replacing existing rows for %s refreshed tournaments.", len(refreshed_ids))
+        combined_df = drop_duplicate_matches(merge_refreshed(existing_df, df, refreshed_ids))
+        combined_team_df = build_team_matches_frame(
+            merge_refreshed(existing_team_df, team_df, refreshed_ids).to_dict('records')
+        )
+    else:
+        combined_df = df
+        combined_team_df = team_df
+
+    fill_stage_names(combined_df, all_stages).to_parquet(output_file, index=False)
+    logging.info(f"Saved {len(combined_df)} matches to {output_file}")
+    combined_team_df.to_parquet(TEAM_MATCHES_FILE, index=False)
+    logging.info(f"Saved {len(combined_team_df)} team matches to {TEAM_MATCHES_FILE}")
+
+    save_live_updates(live_updates, metadata_by_id, stages_by_id)
+    if standings:
+        tournament_metadata.upsert_final_standings_csv(
+            FINAL_STANDINGS_FILE, [row for rows in standings.values() for row in rows]
+        )
+        logging.info("Updated final standings for %s tournaments.", len(standings))
+
+# Main execution
+if __name__ == "__main__":
+    main()
