@@ -24,6 +24,23 @@ def setup_logging(level=logging.INFO):
         datefmt="%Y-%m-%d %H:%M:%S"
     )
 
+# A page that answers 500 (an error in the site's own code) almost always
+# answers 500 again: some match and stage pages fail on every request. Those
+# are retried only a couple of times, so a full refresh does not spend 30s of
+# backoff (and 6 requests) on each of them. Overload and gateway errors
+# (429, 502, 503, 504) keep the full retry budget.
+SERVER_ERROR_RETRIES = 2
+
+class ScraperRetry(Retry):
+    """Retry that gives up early on repeated HTTP 500 responses."""
+
+    def is_retry(self, method: str, status_code: int, has_retry_after: bool = False) -> bool:
+        if status_code == 500:
+            server_errors = sum(1 for entry in self.history if entry.status == 500)
+            if server_errors >= SERVER_ERROR_RETRIES:
+                return False
+        return super().is_retry(method, status_code, has_retry_after)
+
 def get_retry_session(
     retries: int = 5,
     backoff_factor: float = 1.0,  # increased backoff factor for better robustness
@@ -37,7 +54,7 @@ def get_retry_session(
     automatic retry logic.
     """
     session = session or requests.Session()
-    retry = Retry(
+    retry = ScraperRetry(
         total=retries,
         read=retries,
         connect=retries,
