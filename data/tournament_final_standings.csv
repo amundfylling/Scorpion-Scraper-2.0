@@ -1,4 +1,10 @@
 TournamentID,Place,TeamID,PlayerID,Name,Country,City,StageName
+8522,1,,14782,Anton Igoshin,Russia,Izhevsk,Круг
+8522,2,,11272,Ivan Bentsa,Russia,Izhevsk,Круг
+8522,3,,11605,Sergey Shitov,Russia,Izhevsk,Круг
+8522,4,,15202,Andrey Batyrev,Russia,Izhevsk,Круг
+8522,5,,15415,Денис Паркулаб,Russia,Izhevsk,Круг
+8522,6,,15213,Николай Волков,Russia,Izhevsk,Круг
 8512,1,,11249,Михаил Воробьёв,Russia,Saint Petersburg,
 8512,2,,164,Alexey Chernov,Russia,Saint Petersburg,
 8512,3,,12050,Алексей Шаповалов,Russia,Saint Petersburg,
