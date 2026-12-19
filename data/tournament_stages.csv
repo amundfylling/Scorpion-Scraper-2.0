@@ -19189,3 +19189,15 @@ TournamentID,StageID,StageSequence,StageURL,StageName
 16,46,1,https://th.sportscorpion.com/eng/tournament/stage/46/matches/?print,круговой
 80,186,1,https://th.sportscorpion.com/eng/tournament/stage/186/matches/?print,группа
 8522,24627,2,https://th.sportscorpion.com/eng/tournament/stage/24627/matches/?print,Круг
+8515,24629,2,https://th.sportscorpion.com/eng/tournament/stage/24629/matches/?print,Квалификация
+8515,24630,3,https://th.sportscorpion.com/eng/tournament/stage/24630/matches/?print,Высшая лига
+8515,24631,4,https://th.sportscorpion.com/eng/tournament/stage/24631/matches/?print,Первая лига
+8515,24634,5,https://th.sportscorpion.com/eng/tournament/stage/24634/matches/?print,Play-off Высшей лиги
+8515,24635,6,https://th.sportscorpion.com/eng/tournament/stage/24635/matches/?print,Play-off Высшей лиги (вторая сетка)
+8515,24636,7,https://th.sportscorpion.com/eng/tournament/stage/24636/matches/?print,Play-off Первой лиги
+8515,24637,8,https://th.sportscorpion.com/eng/tournament/stage/24637/matches/?print,Play-off Первой лиги (вторая сетка)
+8519,24632,2,https://th.sportscorpion.com/eng/tournament/stage/24632/matches/?print,Плэй-офф Высшей лиги
+8519,24633,3,https://th.sportscorpion.com/eng/tournament/stage/24633/matches/?print,Плэй-офф 1 лиги
+8519,24638,4,https://th.sportscorpion.com/eng/tournament/stage/24638/matches/?print,Высшая лига 5-8 места
+8519,24639,5,https://th.sportscorpion.com/eng/tournament/stage/24639/matches/?print,1 лига 5-8 места
+8518,24628,2,https://th.sportscorpion.com/eng/tournament/stage/24628/matches/?print,Группа
