@@ -1,4 +1,6 @@
 TournamentID,Place,TeamID,PlayerID,Name,Country,City,StageName
+8526,1,,6344,Dmitriy Fateev,Russia,Belgorod,Спарринг
+8526,2,,10543,Denis Dudkin,Russia,Oryol,Спарринг
 8522,1,,14782,Anton Igoshin,Russia,Izhevsk,Круг
 8522,2,,11272,Ivan Bentsa,Russia,Izhevsk,Круг
 8522,3,,11605,Sergey Shitov,Russia,Izhevsk,Круг
@@ -26,6 +28,13 @@ TournamentID,Place,TeamID,PlayerID,Name,Country,City,StageName
 8518,3,,14727,Denis Makeev,Russia,Saint Petersburg,Группа
 8518,4,,171,Alexandr Danilov,Russia,Saint Petersburg,Группа
 8518,5,,15118,Oleg Garkavyy,Russia,Saint Petersburg,Группа
+8517,1,,5917,Alexander Tsarev,Russia,Moscow,Группа
+8517,2,,15590,Алексей Толмачёв,Russia,Saint Petersburg,Группа
+8517,3,,15589,Игорь Буров,Russia,Saint Petersburg,Группа
+8517,4,,14098,Александр Зубкин,Russia,Saint Petersburg,Группа
+8517,5,,13798,Андрей Васильев,Russia,Saint Petersburg,Группа
+8517,6,,14099,Юлия Зубкина,Russia,Saint Petersburg,Группа
+8517,7,,15755,Дмитрий Невидомский,Russia,Saint Petersburg,Группа
 8515,1,,218,Dmitriy Petrov,Russia,Moscow,Play-off Высшей лиги
 8515,2,,1800,Andrey Ponomarev,Russia,Moscow,Play-off Высшей лиги
 8515,3,,1366,Anton Runenkov,Russia,Moscow,Play-off Высшей лиги
@@ -54,6 +63,11 @@ TournamentID,Place,TeamID,PlayerID,Name,Country,City,StageName
 8507,2,,3983,Aleksandr Raskosha,Russia,Samara,Круг серий
 8507,3,,15652,Dmitry Grachev,Russia,Samara,Круг серий
 8507,4,,1563,kogevnikov vadim,Russia,Samara,Круг серий
+8504,1,,9470,Vitaliy Smirnov,Russia,Saint Petersburg,Круг
+8504,2,,15391,Pavel Filippov,Russia,Saint Petersburg,Круг
+8504,3,,4672,Pavel Simonov,Russia,Saint Petersburg,Круг
+8504,4,,14881,Aleksandr Kononenko,Russia,Saint Petersburg,Круг
+8504,5,,14894,Наталья Заставская,Russia,Saint Petersburg,Круг
 8503,1,,164,Alexey Chernov,Russia,Saint Petersburg,Высшая Лига
 8503,2,,12050,Алексей Шаповалов,Russia,Saint Petersburg,Высшая Лига
 8503,3,,11249,Михаил Воробьёв,Russia,Saint Petersburg,Высшая Лига
