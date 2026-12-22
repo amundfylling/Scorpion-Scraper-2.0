@@ -19204,3 +19204,9 @@ TournamentID,StageID,StageSequence,StageURL,StageName
 8504,24642,2,https://th.sportscorpion.com/eng/tournament/stage/24642/matches/?print,Круг
 8526,24640,2,https://th.sportscorpion.com/eng/tournament/stage/24640/matches/?print,Спарринг
 8517,24641,2,https://th.sportscorpion.com/eng/tournament/stage/24641/matches/?print,Группа
+8501,24643,2,https://th.sportscorpion.com/eng/tournament/stage/24643/matches/?print,Квалификация
+8501,24644,3,https://th.sportscorpion.com/eng/tournament/stage/24644/matches/?print,Первая лига
+8501,24645,4,https://th.sportscorpion.com/eng/tournament/stage/24645/matches/?print,Высшая лига
+8501,24646,5,https://th.sportscorpion.com/eng/tournament/stage/24646/matches/?print,ПО первая лига
+8501,24647,6,https://th.sportscorpion.com/eng/tournament/stage/24647/matches/?print,Малый ПО 5-8 места
+8501,24648,7,https://th.sportscorpion.com/eng/tournament/stage/24648/matches/?print,Большой ПО 1-4 места
