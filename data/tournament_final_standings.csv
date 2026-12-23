@@ -101,6 +101,17 @@ TournamentID,Place,TeamID,PlayerID,Name,Country,City,StageName
 8501,16,,16593,Denis Chumakov,Russia,Novosibirsk,Первая лига
 8501,17,,14434,Andrey Strizhov,Russia,Novosibirsk,Первая лига
 8501,18,,16553,Ekaterina Zhmaylova,Russia,Novosibirsk,Первая лига
+8500,1,,6032,Evgeniy Elkin,Russia,Perm,Play Off
+8500,2,,6941,Ilya Elkin,Russia,Perm,Play Off
+8500,3,,11263,Roman Bentsa,Russia,Izhevsk,Play Off
+8500,4,,14437,Alexey Myakishev,Russia,Kirov,Play Off
+8500,5,,9571,Stanislav Borodavkin,Russia,Glazov,Play Off
+8500,6,,14715,Alexey Asyaev,Russia,Kirov,Play Off
+8500,7,,14334,Konstantin Bydantsev,Russia,Kirov,Play Off 2
+8500,8,,11605,Sergey Shitov,Russia,Izhevsk,Play Off 2
+8500,9,,14721,Sergei Chernyadyev,Russia,Kirov,Play Off 2
+8500,10,,14782,Anton Igoshin,Russia,Izhevsk,Play Off 2
+8500,11,,9534,Viktor Gomziakov,Russia,Kirov,Play Off 2
 8498,1,,10138,Aleksei Smirnov,Russia,Saint Petersburg,Группа
 8498,2,,15589,Игорь Буров,Russia,Saint Petersburg,Группа
 8498,3,,5917,Alexander Tsarev,Russia,Moscow,Группа
