@@ -19213,3 +19213,6 @@ TournamentID,StageID,StageSequence,StageURL,StageName
 8500,24650,2,https://th.sportscorpion.com/eng/tournament/stage/24650/matches/?print,Квалификация
 8500,24651,3,https://th.sportscorpion.com/eng/tournament/stage/24651/matches/?print,Play Off
 8500,24652,4,https://th.sportscorpion.com/eng/tournament/stage/24652/matches/?print,Play Off 2
+8528,24659,1,https://th.sportscorpion.com/eng/tournament/stage/24659/matches/?print,круг
+8528,24660,2,https://th.sportscorpion.com/eng/tournament/stage/24660/matches/?print,Финал 4-х
+8528,24662,3,https://th.sportscorpion.com/eng/tournament/stage/24662/matches/?print,За 5-7 места
