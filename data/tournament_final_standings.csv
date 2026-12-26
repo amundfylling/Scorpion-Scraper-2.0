@@ -1,4 +1,57 @@
 TournamentID,Place,TeamID,PlayerID,Name,Country,City,StageName
+8552,1,,10543,Denis Dudkin,Russia,Oryol,Спарринг
+8552,2,,6344,Dmitriy Fateev,Russia,Belgorod,Спарринг
+8541,1,,4988,Semen Bitjukov,Russia,Saint Petersburg,Главный плэй-офф
+8541,2,,380,Andrey Budilin,Russia,Saint Petersburg,Главный плэй-офф
+8541,3,,148,Alexander Ozerov,Russia,Cherepovets,Главный плэй-офф
+8541,4,,149,Vitaly Skorobogatov,Russia,Saint Petersburg,Главный плэй-офф
+8541,5,,2999,Elena Stoljarova,Russia,Saint Petersburg,5-8 Главный плэй-офф
+8541,6,,8935,Mikhail Bogomolov,Russia,Saint Petersburg,5-8 Главный плэй-офф
+8541,7,,14541,Алексей Полтавцев,Russia,Saint Petersburg,5-8 Главный плэй-офф
+8541,8,,3288,Alexander Nagorniy st.,Russia,Saint Petersburg,5-8 Главный плэй-офф
+8541,9,,9842,Mikhail Kovalenko,Russia,Saint Petersburg,Малый плэй-офф
+8541,10,,12115,Andrey Ivanchenko,Russia,Saint Petersburg,Малый плэй-офф
+8541,11,,175,Igor Budilin,Russia,Saint Petersburg,Малый плэй-офф
+8541,12,,153,Nikolay Smirnov,Russia,Saint Petersburg,Малый плэй-офф
+8541,13,,12207,Andrey Bityukov,Russia,Saint Petersburg,5-8 Малый Кубок
+8541,14,,9705,Andrey Tikhomirov,Russia,Saint Petersburg,5-8 Малый Кубок
+8541,15,,7739,Artem Shirskiy,Russia,Saint Petersburg,5-8 Малый Кубок
+8541,16,,15842,Ilya Nikitin,Russia,Saint Petersburg,5-8 Малый Кубок
+8541,17,,16743,Aleksandr Uvarov,Russia,Saint Petersburg,5-8 Малый Кубок
+8540,1,,153,Nikolay Smirnov,Russia,Saint Petersburg,Группа
+8540,2,,15589,Игорь Буров,Russia,Saint Petersburg,Группа
+8540,3,,9842,Mikhail Kovalenko,Russia,Saint Petersburg,Группа
+8540,4,,14727,Denis Makeev,Russia,Saint Petersburg,Группа
+8540,5,,171,Alexandr Danilov,Russia,Saint Petersburg,Группа
+8540,6,,3288,Alexander Nagorniy st.,Russia,Saint Petersburg,Группа
+8540,7,,15118,Oleg Garkavyy,Russia,Saint Petersburg,Группа
+8540,8,,15842,Ilya Nikitin,Russia,Saint Petersburg,Группа
+8531,1,,1463,Sergey Pugachev,Russia,Zheleznodorozhnyy,Плей-офф
+8531,2,,16662,Roman Melnikov,Russia,Moscow,Плей-офф
+8531,3,,16595,Semion Goldin,Russia,Moscow,Плей-офф
+8531,4,,16813,Artem Moohin,Russia,Moscow,Плей-офф
+8531,5,,16820,Vladimir Moohin,Russia,Moscow,Матч за 5-6 место
+8531,6,,15400,Evgeny Petrov,Russia,Reutov,Матч за 5-6 место
+8530,1,,1471,Arseniy Stolyarov,Russia,Moscow,Плей-офф
+8530,2,,1366,Anton Runenkov,Russia,Moscow,Плей-офф
+8530,3,,14889,Valentin Pavlov,Russia,Moscow,Плей-офф
+8530,4,,1376,Yuriy Prostakov,Russia,Lyubertsy,Плей-офф
+8530,5,,218,Dmitriy Petrov,Russia,Moscow,Плей-офф (вторая сетка)
+8530,6,,2245,Victor Poberezhnyi,Russia,Moscow,Плей-офф (вторая сетка)
+8530,7,,14883,Artem Smirnov,Russia,Moscow,Плей-офф (вторая сетка)
+8530,8,,1800,Andrey Ponomarev,Russia,Moscow,Плей-офф (вторая сетка)
+8530,9,,12147,Alexey Rymarenko,Russia,Moscow,Матч за 9-е место
+8530,10,,12128,Stas Kapsamun,Russia,Kotel’niki,Матч за 9-е место
+8530,11,,196,Alexandr Kosyrev,Russia,Moscow,Плей-офф Первой лиги
+8530,12,,7038,Vadim Lebedev,Russia,Saint Petersburg,Плей-офф Первой лиги
+8530,13,,5191,Vladimir Orlov,Russia,Moscow,Плей-офф Первой лиги
+8530,14,,205,Petr Mozhaev,Russia,Moscow,Плей-офф Первой лиги
+8530,15,,16540,Alexey Tsarev,Russia,Moscow,Плей-офф Первой лиги (вторая сетка)
+8530,16,,9278,Grishaev Aleksandr,Russia,Moscow,Плей-офф Первой лиги (вторая сетка)
+8530,17,,2482,Sergey Nekrasov,Russia,Moscow,Плей-офф Первой лиги (вторая сетка)
+8530,18,,16491,PAVEL GRASHCHENKO,Russia,Moscow,Плей-офф Первой лиги (вторая сетка)
+8530,19,,16547,Dmitrii Grishaev,Russia,Moscow,Матч за 19-е место
+8530,20,,16520,ivan dolenko,Russia,Moscow,Матч за 19-е место
 8528,1,,11605,Sergey Shitov,Russia,Izhevsk,Финал 4-х
 8528,2,,11272,Ivan Bentsa,Russia,Izhevsk,Финал 4-х
 8528,3,,12103,Alexander Rylov,Russia,Izhevsk,Финал 4-х

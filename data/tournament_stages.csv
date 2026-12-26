@@ -19216,3 +19216,22 @@ TournamentID,StageID,StageSequence,StageURL,StageName
 8528,24659,1,https://th.sportscorpion.com/eng/tournament/stage/24659/matches/?print,круг
 8528,24660,2,https://th.sportscorpion.com/eng/tournament/stage/24660/matches/?print,Финал 4-х
 8528,24662,3,https://th.sportscorpion.com/eng/tournament/stage/24662/matches/?print,За 5-7 места
+8552,24663,2,https://th.sportscorpion.com/eng/tournament/stage/24663/matches/?print,Спарринг
+8540,24665,2,https://th.sportscorpion.com/eng/tournament/stage/24665/matches/?print,Группа
+8531,24664,2,https://th.sportscorpion.com/eng/tournament/stage/24664/matches/?print,Квалификация
+8531,24666,3,https://th.sportscorpion.com/eng/tournament/stage/24666/matches/?print,Плей-офф
+8531,24667,4,https://th.sportscorpion.com/eng/tournament/stage/24667/matches/?print,Матч за 5-6 место
+8541,24669,2,https://th.sportscorpion.com/eng/tournament/stage/24669/matches/?print,Группа
+8541,24672,3,https://th.sportscorpion.com/eng/tournament/stage/24672/matches/?print,Главный плэй-офф
+8541,24673,4,https://th.sportscorpion.com/eng/tournament/stage/24673/matches/?print,Малый плэй-офф
+8541,24681,5,https://th.sportscorpion.com/eng/tournament/stage/24681/matches/?print,5-8 Главный плэй-офф
+8541,24682,6,https://th.sportscorpion.com/eng/tournament/stage/24682/matches/?print,5-8 Малый Кубок
+8530,24668,1,https://th.sportscorpion.com/eng/tournament/stage/24668/matches/?print,Квалификация
+8530,24670,2,https://th.sportscorpion.com/eng/tournament/stage/24670/matches/?print,Высшая лига
+8530,24671,3,https://th.sportscorpion.com/eng/tournament/stage/24671/matches/?print,Первая лига
+8530,24674,4,https://th.sportscorpion.com/eng/tournament/stage/24674/matches/?print,Плей-офф
+8530,24675,5,https://th.sportscorpion.com/eng/tournament/stage/24675/matches/?print,Плей-офф (вторая сетка)
+8530,24676,6,https://th.sportscorpion.com/eng/tournament/stage/24676/matches/?print,Матч за 9-е место
+8530,24678,7,https://th.sportscorpion.com/eng/tournament/stage/24678/matches/?print,Плей-офф Первой лиги
+8530,24679,8,https://th.sportscorpion.com/eng/tournament/stage/24679/matches/?print,Плей-офф Первой лиги (вторая сетка)
+8530,24680,9,https://th.sportscorpion.com/eng/tournament/stage/24680/matches/?print,Матч за 19-е место
