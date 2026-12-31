@@ -1,6 +1,12 @@
 TournamentID,Place,TeamID,PlayerID,Name,Country,City,StageName
 8561,1,,6344,Dmitriy Fateev,Russia,Belgorod,Спарринг
 8561,2,,10543,Denis Dudkin,Russia,Oryol,Спарринг
+8557,1,,9470,Vitaliy Smirnov,Russia,Saint Petersburg,Финал
+8557,2,,4987,Pavel Fedorov,Russia,Saint Petersburg,Финал
+8557,3,,4672,Pavel Simonov,Russia,Saint Petersburg,Матч за 3 место
+8557,4,,15391,Pavel Filippov,Russia,Saint Petersburg,Матч за 3 место
+8557,5,,14894,Наталья Заставская,Russia,Saint Petersburg,Матч за 5 место
+8557,6,,14881,Aleksandr Kononenko,Russia,Saint Petersburg,Матч за 5 место
 8556,1,,7733,Alexandr Krivilev,Russia,Yekaterinburg,Плей-офф
 8556,2,,10278,Andrey Sosnovskih,Russia,Yekaterinburg,Плей-офф
 8556,3,,13142,Ivan Ilyin,Russia,Yekaterinburg,Плей-офф

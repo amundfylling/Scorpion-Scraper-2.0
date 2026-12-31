@@ -19259,3 +19259,7 @@ TournamentID,StageID,StageSequence,StageURL,StageName
 8402,24704,2,https://th.sportscorpion.com/eng/tournament/stage/24704/matches/?print,Круговой этап
 8401,24703,2,https://th.sportscorpion.com/eng/tournament/stage/24703/matches/?print,Круговой этап
 8561,24705,2,https://th.sportscorpion.com/eng/tournament/stage/24705/matches/?print,Спарринг
+8557,24707,1,https://th.sportscorpion.com/eng/tournament/stage/24707/matches/?print,Круг
+8557,24708,2,https://th.sportscorpion.com/eng/tournament/stage/24708/matches/?print,Финал
+8557,24709,3,https://th.sportscorpion.com/eng/tournament/stage/24709/matches/?print,Матч за 3 место
+8557,24710,4,https://th.sportscorpion.com/eng/tournament/stage/24710/matches/?print,Матч за 5 место
